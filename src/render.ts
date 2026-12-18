@@ -1,4 +1,4 @@
-import { World, CRUSH_R, MOUTH_R, TIERS, SURGE, BLAST_CD, type Bot, type Ev } from './sim';
+import { World, ARENA, CRUSH_R, MOUTH_R, TIERS, SURGE, BLAST_CD, type Bot, type Ev } from './sim';
 import { SKINS } from './meta';
 
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; col: string; size: number; ring: boolean }
@@ -250,6 +250,15 @@ export class Renderer {
       g.font = '800 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.55)';
       g.fillText('CRUSHER', px - Math.cos(a) * 26, py - Math.sin(a) * 26 + 4);
     }
+    // Collapse: a tiny map so the closing wall is visible even when it is off screen
+    if (me && w.wallR < ARENA - 1) {
+      const mx = 50, my = H - 58, k = 34 / ARENA, pulse = w.wallR > 725 ? 0.7 + 0.3 * Math.sin(performance.now() / 160) : 1;
+      g.beginPath(); g.arc(mx, my, 36, 0, 7); g.fillStyle = 'rgba(8,10,16,0.6)'; g.fill();
+      g.beginPath(); g.arc(mx, my, 34, 0, 7); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.arc(mx, my, w.wallR * k, 0, 7); g.strokeStyle = `rgba(255,150,40,${pulse})`; g.lineWidth = 2.5; g.stroke();
+      g.beginPath(); g.arc(mx, my, 2.5, 0, 7); g.fillStyle = '#8c95ab'; g.fill();
+      g.beginPath(); g.arc(mx + me.x * k, my + me.y * k, 3.2, 0, 7); g.fillStyle = hudSafe(w, me) ? '#ffffff' : '#ff5a3c'; g.fill();
+    }
     if (hud?.stickBase && hud.stickAt) {
       g.beginPath(); g.arc(hud.stickBase.x, hud.stickBase.y, 54, 0, 7); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.stroke();
       g.beginPath(); g.arc(hud.stickAt.x, hud.stickAt.y, 24, 0, 7); g.fillStyle = 'rgba(255,255,255,0.28)'; g.fill();
@@ -260,3 +269,4 @@ export class Renderer {
     void SURGE;
   }
 }
+const hudSafe = (w: World, me: Bot) => Math.hypot(me.x, me.y) < w.wallR - 120;
