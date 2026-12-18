@@ -14,7 +14,7 @@ function sprite(tier: number, skin: number): HTMLCanvasElement {
   c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d')!;
   g.translate(S / 2, S / 2); g.scale(3, 3);
-  const rim = skin < 0 ? '#8895a6' : SKINS[skin].a, hi = skin < 0 ? '#d7dee8' : SKINS[skin].b;
+  const rim = tier === 3 ? '#c98a10' : skin < 0 ? '#8895a6' : SKINS[skin].a, hi = tier === 3 ? '#ffe9a0' : skin < 0 ? '#d7dee8' : SKINS[skin].b;
   // a hex nut: rim colour, steel face, dark hole
   g.beginPath();
   for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k + 0.3; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -22,7 +22,7 @@ function sprite(tier: number, skin: number): HTMLCanvasElement {
   const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, hi); gr.addColorStop(1, rim);
   g.fillStyle = gr; g.fill(); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke();
   g.beginPath(); g.arc(0, 0, r * 0.38, 0, 7); g.fillStyle = 'rgba(8,10,16,0.85)'; g.fill();
-  if (tier === 2) { g.beginPath(); g.arc(0, 0, r * 0.7, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke(); }
+  if (tier >= 2) { g.beginPath(); g.arc(0, 0, r * 0.7, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke(); }
   sprites.set(key, c);
   return c;
 }
@@ -52,7 +52,8 @@ export class Renderer {
         case 'blast': this.ring(e.x, e.y, SKINS[w.bots[e.b].skin].glow, 300, true); this.burst(e.x, e.y, SKINS[w.bots[e.b].skin].b, 16, 380, low); if (mine) this.shake = Math.max(this.shake, 9); break;
         case 'bank': if (!low || Math.random() < 0.4) this.burst(e.x, e.y, '#ffe27a', 2, 120, low); break;
         case 'feed': this.flash = 1; this.shake = Math.max(this.shake, 6); break;
-        case 'pick': if (mine && !low) this.burst(e.x, e.y, '#ffffff', 1, 60, low); break;
+        case 'pick': if (e.v >= 25) this.burst(e.x, e.y, '#ffd65a', 10, 200, low); else if (mine && !low) this.burst(e.x, e.y, '#ffffff', 1, 60, low); break;
+        case 'gold': this.ring(e.x, e.y, '#ffd65a', 260, true); break;
         default: break;
       }
     }
@@ -129,6 +130,7 @@ export class Renderer {
       const t = w.tier[i], r = TIERS[t].r, s = free(t, w.hotT[i] > 0 ? w.hotOwner[i] >= 0 ? w.bots[w.hotOwner[i]].skin : -1 : -1);
       const d = (r * 2 + 2.7) * 1.25;
       g.drawImage(s, x - d / 2, y - d / 2, d, d);
+      if (t === 3) { g.beginPath(); g.arc(x, y, r + 7 + Math.sin(performance.now() / 220 + x) * 2.5, 0, 7); g.strokeStyle = 'rgba(255,214,90,0.55)'; g.lineWidth = 2.5; g.stroke(); }
     }
     // clusters: chains first, then pieces
     for (const b of w.bots) {

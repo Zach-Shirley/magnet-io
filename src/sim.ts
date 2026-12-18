@@ -11,6 +11,7 @@ export const TIERS = [
   { r: 5.5, v: 1, p: 0.72 },
   { r: 8.5, v: 3, p: 0.24 },
   { r: 12.5, v: 8, p: 0.04 },
+  { r: 10, v: 25, p: 0 },   // gold: never rolled, dropped by the world every so often
 ] as const;
 export const SURGE = { calm: 32, warn: 4, feed: 7 };
 export const BLAST_CD = 6.5;
@@ -26,7 +27,7 @@ export function mulberry(seed: number): Rng {
   };
 }
 
-export type EvKind = 'pick' | 'ram' | 'blast' | 'bank' | 'warn' | 'feed' | 'calm' | 'hit' | 'whip' | 'steal' | 'end';
+export type EvKind = 'pick' | 'ram' | 'blast' | 'bank' | 'warn' | 'feed' | 'calm' | 'hit' | 'whip' | 'steal' | 'gold' | 'end';
 export interface Ev { k: EvKind; x: number; y: number; b: number; v: number }
 
 export interface Stats {
@@ -79,6 +80,7 @@ export class World {
   events: Ev[] = [];
   think: ((w: World, b: Bot, dt: number) => void) | null = null;
   freeTarget = 420;
+  goldT = 12;
   wallR = ARENA;
   piles: { x: number; y: number }[] = [];
   static prof: Record<string, number> | null = null;
@@ -248,6 +250,14 @@ export class World {
     this.crusher(dt); lap('crusher');
     if (this.collapse && this.duration > 0) { const p = Math.min(1, Math.max(0, (75 - (this.duration - this.t)) / 60)); this.wallR = ARENA - (ARENA - COLLAPSE_R) * p; this.freeTarget = Math.round(420 - 200 * p); }
     // refill the yard
+    if ((this.goldT -= dt) <= 0) {
+      this.goldT = 13;
+      let gold = 0; for (let i = 0; i < this.top; i++) if (this.alive[i] && this.own[i] < 0 && this.tier[i] === 3) gold++;
+      if (gold < 3) {
+        const p = this.randPoint(this.wallR - 260, 220);
+        if (!this.obs.some(o => hyp(p.x - o.x, p.y - o.y) < o.r + 40)) { this.newPiece(p.x, p.y, 3); this.events.push({ k: 'gold', x: p.x, y: p.y, b: -1, v: 0 }); }
+      }
+    }
     if (this.freeCount < this.freeTarget) this.spawnFree(Math.min(10, this.freeTarget - this.freeCount));
     if ((this.lbT -= dt) <= 0) { this.lbT = 0.25; this.rankBots(); }
     if (this.duration > 0 && this.t >= this.duration) { this.over = true; this.rankBots(); this.events.push({ k: 'end', x: 0, y: 0, b: -1, v: 0 }); }

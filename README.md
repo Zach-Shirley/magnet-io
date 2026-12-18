@@ -38,3 +38,5 @@ All rights reserved; source is public to read.
 Collapse mode inflates scores (about 490 / 760 / 900 for Rookie / Scrapper / Boss in 4 seeds). Loose scrap thins from 420 to 220 pieces as the wall closes, which keeps the late squeeze cheap to draw. Best scores are kept per mode.
 
 The Corral, 5 seeds, 30 bots: Rookie about 335, Scrapper about 540, Boss about 680 (Collapse, 4 seeds: about 480 / 740 / 825). A first version with twelve narrower gaps jammed the bots (Boss and Scrapper banked less than Rookie, 64k rams per round), so it has eight wide gates.
+
+Gold nuts: every 13 seconds the yard drops a gold nut (worth 25, up to three loose at once) with a pulsing halo and a ring ping where it lands. Everyone, bots included, goes for them. With gold in, the ladder over 5 seeds on the Scrapyard was about 358 / 594 / 667 (Collapse on The Corral, 4 seeds: 532 / 726 / 897).
