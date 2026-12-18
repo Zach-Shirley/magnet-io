@@ -212,7 +212,7 @@ let hintStage = 0;
 function hintDone(n: number) { if (hintStage <= n) hintStage = n + 1; if (hintStage >= 3 && !profile.seenHelp) { profile.seenHelp = true; saveProfile(profile); } }
 function toast(t: string) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = '★ ' + t;
-  const box = $('toasts'); while (box.children.length >= 2) box.firstElementChild!.remove();
+  const box = $('toasts'); const cap = matchMedia('(pointer: coarse)').matches ? 1 : 2; while (box.children.length >= cap) box.firstElementChild!.remove();
   box.appendChild(d); setTimeout(() => d.remove(), 3700);
 }
 let bannerT = 0;

@@ -69,3 +69,4 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 
 .logo { padding-bottom: 0.14em; }
 @media (hover: hover) and (pointer: fine) { .toasts { right: auto; left: 10px; top: 150px; align-items: flex-start; padding: 0; } }
+@media (pointer: coarse) { .toast { font-size: 12px; padding: 5px 11px; box-shadow: 0 0 14px rgba(255, 176, 46, 0.3); } .toasts { top: 190px; } }
