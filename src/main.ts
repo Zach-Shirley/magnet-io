@@ -144,7 +144,8 @@ function showResults() {
   if (!rows.includes(me)) rows.push(me);
   $('res-table').innerHTML = rows.map(b => `<div class="${b === me ? 'me' : ''}"><span>${b.rank}. ${b === me ? 'You' : b.name}</span><span>${Math.round(b.banked)}</span></div>`).join('');
   const k = bestKey();
-  $('res-note').textContent = `Best on this setting: ${Math.round(profile.best[k] ?? 0)}`;
+  $('res-note').textContent = `Best on this setting: ${Math.round(profile.best[k] ?? 0)}`
+  if (world.duration > 0 && me.carried >= 1) $('res-note').textContent += `. ${Math.round(me.carried)} scrap unbanked — reach the crusher before time.`;
   $('res-unlocks').textContent = unlocked.length ? 'New unlock: ' + unlocked.map(id => ACHS.find(a => a.id === id)!.name).join(', ') : '';
   play(me.rank <= 3 ? 'win' : 'lose');
   $('results').hidden = false; $('again').focus();
@@ -230,7 +231,8 @@ function updateHud(dt: number) {
     $('lb').innerHTML = html;
   }
   // surge banner
-  if (world.phase === 'warn') banner(`CRUSHER HUNGRY · ${Math.ceil(SURGE.warn - world.phaseT)}`);
+  if (world.duration > 0 && !world.over && world.timeLeft <= 10 && me.carried >= 1) banner(`BANK NOW · ${Math.round(me.carried)} carried · ${Math.ceil(world.timeLeft)}`);
+  else if (world.phase === 'warn') banner(`CRUSHER HUNGRY · ${Math.ceil(SURGE.warn - world.phaseT)}`);
   else if (world.collapse && world.duration > 0 && world.wallR < 1499 && world.wallR > 722) banner(`WALLS CLOSING · x1.5`);
   else if (world.phase === 'feed') banner(`FEEDING · BANKS x2 · ${Math.ceil(SURGE.feed - world.phaseT)}`);
   else if (bannerT && performance.now() > bannerT) banner('');
