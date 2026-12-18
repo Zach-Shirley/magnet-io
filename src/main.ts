@@ -237,7 +237,7 @@ function updateHud(dt: number) {
   // first-minute hints
   let h = '';
   if (hintStage < 9) {
-    if (hintStage === 0) { h = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to move. Roll over scrap to collect it.' : 'Move the mouse to steer. Roll over scrap to collect it.'; if (me.carried > 0) hintDone(0); }
+    if (hintStage === 0) { h = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to move. Roll over scrap to collect it.' : 'Move the mouse to steer. Roll over scrap to collect it.'; if (me.carried > 0 && world.t > 6) hintDone(0); }
     else if (hintStage === 1) { h = 'Carry scrap to the crusher in the middle to bank it. Follow the arrow.'; if (me.stats.banks > 0) hintDone(1); }
     else if (hintStage === 2) { h = matchMedia('(pointer: coarse)').matches ? 'Tap ⚡ to fling your scrap at rivals like a shotgun.' : 'Click or press Space to blast your scrap at rivals.'; if (world.t > 75) hintDone(2); }
   }

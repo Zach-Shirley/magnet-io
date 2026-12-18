@@ -66,3 +66,5 @@ body { background: var(--bg); }
 
 /* soft vignette on the compositor, not in the canvas */
 body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45) 100%); }
+
+.logo { padding-bottom: 0.14em; }
