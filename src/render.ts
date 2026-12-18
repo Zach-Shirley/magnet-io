@@ -111,12 +111,12 @@ export class Renderer {
 
     // The Corral: mark the gates in the fence
     if (w.map === 2 && !(x1 < -460 || x0 > 460 || y1 < -460 || y0 > 460)) {
-      g.beginPath(); g.arc(0, 0, 380, 0, 7); g.strokeStyle = 'rgba(255,176,46,0.12)'; g.lineWidth = 3; g.setLineDash([10, 14]); g.stroke(); g.setLineDash([]);
-      g.fillStyle = 'rgba(255,176,46,0.55)';
+      g.beginPath(); g.arc(0, 0, 380, 0, 7); g.strokeStyle = 'rgba(255,176,46,0.22)'; g.lineWidth = 4; g.setLineDash([10, 14]); g.stroke(); g.setLineDash([]);
+      g.fillStyle = 'rgba(255,176,46,0.75)';
       for (let k = 0; k < 8; k++) {
         const a = ((k + 0.5) * Math.PI * 2) / 8;
         g.save(); g.translate(Math.cos(a) * 380, Math.sin(a) * 380); g.rotate(a + Math.PI);
-        g.beginPath(); g.moveTo(16, 0); g.lineTo(-10, -13); g.lineTo(-4, 0); g.lineTo(-10, 13); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(24, 0); g.lineTo(-14, -19); g.lineTo(-6, 0); g.lineTo(-14, 19); g.closePath(); g.fill();
         g.restore();
       }
     }
