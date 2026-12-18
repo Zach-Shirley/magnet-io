@@ -35,4 +35,4 @@ Vite + TypeScript, Canvas 2D, no runtime dependencies. The simulation (`src/sim.
 
 All rights reserved; source is public to read.
 
-Collapse mode inflates scores (about 640 / 1100 / 1090 for Rookie / Scrapper / Boss in 4 seeds), and Scrapper and Boss are roughly level there because short banking trips pay off in the squeezed yard. Best scores are kept per mode.
+Collapse mode inflates scores (about 490 / 760 / 900 for Rookie / Scrapper / Boss in 4 seeds). Loose scrap thins from 420 to 220 pieces as the wall closes, which keeps the late squeeze cheap to draw. Best scores are kept per mode.

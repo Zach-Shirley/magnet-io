@@ -240,7 +240,7 @@ export class World {
     this.contacts(); lap('contacts');
     this.botCollisions(); lap('botcol');
     this.crusher(dt); lap('crusher');
-    if (this.collapse && this.duration > 0) { const p = Math.min(1, Math.max(0, (75 - (this.duration - this.t)) / 60)); this.wallR = ARENA - (ARENA - COLLAPSE_R) * p; }
+    if (this.collapse && this.duration > 0) { const p = Math.min(1, Math.max(0, (75 - (this.duration - this.t)) / 60)); this.wallR = ARENA - (ARENA - COLLAPSE_R) * p; this.freeTarget = Math.round(420 - 200 * p); }
     // refill the yard
     if (this.freeCount < this.freeTarget) this.spawnFree(Math.min(10, this.freeTarget - this.freeCount));
     if ((this.lbT -= dt) <= 0) { this.lbT = 0.25; this.rankBots(); }
