@@ -2,11 +2,11 @@
 // how sloppy they steer, when they bank, and whether they hunt, flee or blast.
 import { World, type Bot, ARENA, SURGE } from './sim';
 
-interface Skill { replan: number; jitter: number; bankAt: number; aggr: number; blast: number; aware: number; samples: number; aim: number; flee: number }
+interface Skill { replan: number; jitter: number; bankAt: number; aggr: number; blast: number; aware: number; samples: number; aim: number; flee: number; atk: number }
 export const SKILLS: Record<number, Skill> = {
-  1: { replan: 0.9, jitter: 0.6, bankAt: 22, aggr: 0.0, blast: 0.0, aware: 0.0, samples: 10, aim: 0.68, flee: 0.1 },
-  2: { replan: 0.4, jitter: 0.25, bankAt: 45, aggr: 0.3, blast: 0.35, aware: 0.5, samples: 30, aim: 0.88, flee: 0.6 },
-  3: { replan: 0.16, jitter: 0.06, bankAt: 75, aggr: 0.7, blast: 0.95, aware: 1.0, samples: 100, aim: 1.0, flee: 1.0 },
+  1: { replan: 1.1, jitter: 0.8, bankAt: 18, aggr: 0.0, blast: 0.0, aware: 0.0, samples: 6, aim: 0.6, flee: 0.0, atk: 0 },
+  2: { replan: 0.4, jitter: 0.25, bankAt: 45, aggr: 0.3, blast: 0.35, aware: 0.5, samples: 30, aim: 0.88, flee: 0.6, atk: 0.3 },
+  3: { replan: 0.16, jitter: 0.06, bankAt: 90, aggr: 0.7, blast: 0.95, aware: 1.0, samples: 100, aim: 1.0, flee: 1.0, atk: 0.2 },
 };
 export const SKILL_NAMES = ['', 'Rookie', 'Scrapper', 'Boss'];
 
@@ -60,6 +60,18 @@ function plan(w: World, b: Bot, sk: Skill) {
         return;
       }
       s.mode = MODE_FLEE; s.tx = b.x - (near.x - b.x) * 2; s.ty = b.y - (near.y - b.y) * 2;
+      return;
+    }
+  }
+
+  // 1b. attack blast: a modest cluster, a fat target in a close, lined-up shot (the scrap can be picked back up)
+  if (sk.atk > 0 && b.blastCd <= 0 && b.members.length >= 8 && b.carried < s.bankAt * 0.7 && w.rng() < sk.atk) {
+    for (const o of w.bots) {
+      if (o === b || o.invuln > 0 || o.carried < Math.max(55, b.carried * 2)) continue;
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
+      if (d < 120 || d > 300) continue;
+      if ((dx * b.fx + dy * b.fy) / d < 0.9) continue;
+      b.fx = dx / d; b.fy = dy / d; w.blast(b);
       return;
     }
   }

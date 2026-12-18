@@ -17,7 +17,7 @@ A little magnet bot in a scrapyard arena. Scrap clings to you in a dangling clus
 
 ## Balance
 
-`scripts/sim.ts` plays full 3-minute rounds headless with 30 mixed bots. Average banked per bot in the latest run: Rookie about 450, Scrapper about 600, Boss about 740, on both maps (a few seeds each, so treat the gaps as rough).
+`scripts/sim.ts` plays full 3-minute rounds headless with 30 mixed bots. Average banked per bot in the latest run: Rookie about 340, Scrapper about 580, Boss about 680 to 725 (a few seeds each, two maps, so treat the gaps as rough). Scrappers and Bosses will blast at a fat rival who is lined up in range.
 
 ## Run it locally
 

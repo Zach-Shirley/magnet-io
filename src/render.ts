@@ -209,7 +209,7 @@ export class Renderer {
       g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke();
     } else if (mine) { g.beginPath(); g.arc(b.x, b.y, r + 4, 0, 7); g.lineWidth = 3; g.strokeStyle = sk.glow; g.stroke(); }
     // name
-    if (z > 0.18) {
+    if (z > 0.18 && (mine || b.x * b.x + b.y * b.y > 150 * 150)) {
       g.font = `700 ${Math.max(11, 12 / z * 0.62)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillStyle = mine ? '#ffffff' : 'rgba(255,255,255,0.78)';
       g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3;
