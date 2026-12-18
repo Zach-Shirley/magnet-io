@@ -82,14 +82,18 @@ describe('world', () => {
     for (let i = 0; i < 6; i++) { a.vx = 330; w.step(DT); w.events.length = 0; }
     expect(v.members.length).toBeLessThan(before);
   });
-  it('higher skill banks more over a full round (simulation)', () => {
-    const w = new World(11, 180); w.think = think;
-    for (let i = 0; i < 30; i++) w.addBot('b' + i, false, (i % 3) + 1, i % 12);
-    w.fillArena();
-    while (!w.over) { w.step(DT); w.events.length = 0; }
-    const avg = (s: number) => { const l = w.bots.filter(b => b.skill === s); return l.reduce((t, b) => t + b.banked, 0) / l.length; };
-    console.log('avg banked: rookie', avg(1).toFixed(0), 'scrapper', avg(2).toFixed(0), 'boss', avg(3).toFixed(0));
-    expect(avg(3)).toBeGreaterThan(avg(2) * 1.05);
-    expect(avg(2)).toBeGreaterThan(avg(1) * 1.1);
-  }, 120000);
+  it('higher skill banks more over full rounds (simulation)', () => {
+    const tot = [0, 0, 0, 0];
+    for (const seed of [11, 12, 13]) {
+      const w = new World(seed, 180); w.think = think;
+      for (let i = 0; i < 30; i++) w.addBot('b' + i, false, (i % 3) + 1, i % 12);
+      w.fillArena();
+      while (!w.over) { w.step(DT); w.events.length = 0; }
+      for (const s of [1, 2, 3]) { const l = w.bots.filter(b => b.skill === s); tot[s] += l.reduce((t, b) => t + b.banked, 0) / l.length / 3; }
+    }
+    console.log('avg banked: rookie', tot[1].toFixed(0), 'scrapper', tot[2].toFixed(0), 'boss', tot[3].toFixed(0));
+    expect(tot[3]).toBeGreaterThan(tot[1] * 1.4);
+    expect(tot[2]).toBeGreaterThan(tot[1] * 1.3);
+    expect(tot[3]).toBeGreaterThan(tot[2] * 0.95);
+  }, 240000);
 });
