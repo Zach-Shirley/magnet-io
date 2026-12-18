@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090e" />
+    <meta name="description" content="A little magnet bot in a scrapyard: collect scrap, ram rivals, blast your cluster like a shotgun and bank it at the crusher." />
+    <meta property="og:title" content="Magnet.io" />
+    <meta property="og:description" content="Scrap clings to you. Ram, blast, bank. Bots only, no sign-up." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Magnet.io</title>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Scrapyard arena"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="row top">
+        <div class="pill" id="timer">3:00</div>
+        <div class="spacer"></div>
+        <button class="pill btn-icon" id="pause" type="button" aria-label="Pause">❚❚</button>
+        <button class="pill btn-icon" id="mute" type="button" aria-label="Mute all sound" aria-pressed="false">🔊</button>
+      </div>
+      <div class="row mid">
+        <div class="card score">
+          <div class="big" id="s-bank">0</div>
+          <div class="sub">banked</div>
+          <div class="carry" id="s-carry">carrying 0</div>
+        </div>
+        <div class="card lb" id="lb" aria-label="Leaderboard"></div>
+      </div>
+      <div class="banner" id="banner" role="status" aria-live="polite"></div>
+      <div class="hint" id="hint"></div>
+      <button class="blast" id="blast" type="button" aria-label="Blast: flip polarity and fling your scrap"><span>⚡</span><i></i></button>
+      <div class="toasts" id="toasts"></div>
+    </div>
+
+    <section class="overlay" id="menu">
+      <div class="panel">
+        <h1 class="logo">Magnet<span>.io</span></h1>
+        <p class="tag">Scrap clings to you. Ram, blast, then bank it at the crusher.</p>
+        <button class="btn primary big" id="play" type="button">Play</button>
+        <div class="label">Rivals</div>
+        <div class="seg" id="seg-diff" role="group" aria-label="Difficulty">
+          <button type="button" data-v="1">Easy</button><button type="button" data-v="2">Normal</button><button type="button" data-v="3">Hard</button>
+        </div>
+        <div class="label">Mode</div>
+        <div class="seg" id="seg-mode" role="group" aria-label="Mode">
+          <button type="button" data-v="timed">3-minute round</button><button type="button" data-v="endless">Endless</button>
+        </div>
+        <div class="label">Your bot</div>
+        <div class="skins" id="skins"></div>
+        <div class="row-btns">
+          <button class="btn" id="ach-btn" type="button">Achievements</button>
+          <button class="btn" id="how-btn" type="button">How to play</button>
+        </div>
+        <p class="records" id="records"></p>
+      </div>
+    </section>
+
+    <section class="overlay" id="pausemenu" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="btn primary" id="resume" type="button">Resume</button>
+        <button class="btn" id="restart" type="button">Restart</button>
+        <button class="btn" id="tomenu" type="button">Menu</button>
+        <div class="row-btns">
+          <button class="chip" id="music" type="button" aria-pressed="true">♪ Music</button>
+          <button class="chip" id="sfx" type="button" aria-pressed="true">🔊 Sounds</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="overlay" id="results" hidden>
+      <div class="panel">
+        <h2 id="res-title">Round over</h2>
+        <div class="table" id="res-table"></div>
+        <p class="records" id="res-note"></p>
+        <div id="res-unlocks"></div>
+        <button class="btn primary big" id="again" type="button">Play again</button>
+        <button class="btn" id="res-menu" type="button">Menu</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="how" hidden>
+      <div class="panel">
+        <h2>How to play</h2>
+        <ol class="how">
+          <li><b>Move</b> by dragging (touch), moving the mouse, or WASD / arrows. Scrap near you clings and dangles behind. More scrap makes you bigger and slower.</li>
+          <li><b>Ram</b> rivals fast to knock their scrap loose, then grab it. Swinging your tail into them works too.</li>
+          <li><b>Blast</b> (⚡ button, click or Space) flips your polarity: your whole cluster flies out as a shotgun spread. Rivals it hits lose scrap.</li>
+          <li><b>Bank</b> scrap at the crusher in the middle. Banked points can never be stolen. Big hauls pay a bonus.</li>
+          <li><b>Feeding:</b> every so often the crusher goes hungry. It drags everything in and banks pay double.</li>
+        </ol>
+        <button class="btn primary" id="how-close" type="button">Got it</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="ach" hidden>
+      <div class="panel">
+        <h2>Achievements</h2>
+        <div class="ach-list" id="ach-list"></div>
+        <button class="btn primary" id="ach-close" type="button">Close</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

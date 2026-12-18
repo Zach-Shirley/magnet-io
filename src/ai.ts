@@ -1,0 +1,110 @@
+// Bot brains. Three skill levels share one decision loop; skill changes how fast they re-plan,
+// how sloppy they steer, when they bank, and whether they hunt, flee or blast.
+import { World, type Bot, ARENA, SURGE } from './sim';
+
+interface Skill { replan: number; jitter: number; bankAt: number; aggr: number; blast: number; aware: number; samples: number; aim: number; flee: number }
+export const SKILLS: Record<number, Skill> = {
+  1: { replan: 0.9, jitter: 0.6, bankAt: 22, aggr: 0.0, blast: 0.0, aware: 0.0, samples: 10, aim: 0.68, flee: 0.1 },
+  2: { replan: 0.4, jitter: 0.25, bankAt: 45, aggr: 0.3, blast: 0.35, aware: 0.5, samples: 30, aim: 0.88, flee: 0.6 },
+  3: { replan: 0.16, jitter: 0.06, bankAt: 75, aggr: 0.7, blast: 0.95, aware: 1.0, samples: 100, aim: 1.0, flee: 1.0 },
+};
+export const SKILL_NAMES = ['', 'Rookie', 'Scrapper', 'Boss'];
+
+const MODE_COLLECT = 0, MODE_BANK = 1, MODE_HUNT = 2, MODE_FLEE = 3;
+
+export function think(w: World, b: Bot, dt: number) {
+  const sk = SKILLS[b.skill] ?? SKILLS[2], s = b.ai;
+  s.t -= dt;
+  if (s.t <= 0) {
+    s.t = sk.replan * (0.7 + w.rng() * 0.6);
+    s.noise = (w.rng() - 0.5) * 2 * sk.jitter;
+    plan(w, b, sk); b.stats.mode[s.mode]++;
+  }
+  // steer at the target, with wobble, away from the wall
+  let dx = s.tx - b.x, dy = s.ty - b.y;
+  const d = Math.hypot(dx, dy) || 1;
+  dx /= d; dy /= d;
+  const c = Math.cos(s.noise), n = Math.sin(s.noise);
+  let ax = dx * c - dy * n, ay = dx * n + dy * c;
+  const bd = Math.hypot(b.x, b.y);
+  if (bd > ARENA - 170) { const k = (bd - (ARENA - 170)) / 170; ax -= (b.x / bd) * k * 1.6; ay -= (b.y / bd) * k * 1.6; }
+  const l = Math.hypot(ax, ay) || 1;
+  // close to the goal, ease off so they do not orbit it
+  const m = Math.min(1, d / 60) * sk.aim;
+  b.ax = (ax / l) * m; b.ay = (ay / l) * m;
+}
+
+function plan(w: World, b: Bot, sk: Skill) {
+  const s = b.ai;
+  if (!s.bankAt || s.bankAt < 1) s.bankAt = sk.bankAt * (0.75 + w.rng() * 0.5);
+  const timed = w.duration > 0, left = w.timeLeft;
+  const hungry = w.phase !== 'calm' && sk.aware > 0 && w.rng() < sk.aware;
+
+  // nearest rival
+  let near: Bot | null = null, nd = 1e9;
+  for (const o of w.bots) { if (o === b) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < nd) { nd = d; near = o; } }
+
+  // 1. danger: a heavier rival closing in while we carry something worth saving
+  if (near && b.carried > 10 && nd < 230 && near.mass > b.mass * 1.1 && w.rng() < sk.flee) {
+    const rvx = near.vx - b.vx, rvy = near.vy - b.vy;
+    const closing = -((near.x - b.x) * rvx + (near.y - b.y) * rvy) / (nd || 1);
+    if (closing > 90) {
+      if (sk.blast > 0 && b.blastCd <= 0 && nd < 190 && b.members.length > 6 && w.rng() < sk.blast) {
+        b.fx = (near.x - b.x) / nd; b.fy = (near.y - b.y) / nd;
+        w.blast(b);
+        s.mode = MODE_FLEE; s.tx = b.x - (near.x - b.x); s.ty = b.y - (near.y - b.y);
+        return;
+      }
+      s.mode = MODE_FLEE; s.tx = b.x - (near.x - b.x) * 2; s.ty = b.y - (near.y - b.y) * 2;
+      return;
+    }
+  }
+
+  // 2. bank
+  const full = b.carried >= s.bankAt || b.members.length >= 120;
+  const lateBank = timed && left < 22 && b.carried > 5;
+  const surgeBank = hungry && b.carried > 12;
+  if (s.mode === MODE_BANK && b.carried > 2) { s.tx = 0; s.ty = 0; return; }
+  if (full || lateBank || surgeBank) {
+    s.mode = MODE_BANK; s.tx = 0; s.ty = 0;
+    if (full) s.bankAt = sk.bankAt * (0.75 + w.rng() * 0.5);
+    return;
+  }
+
+  // 3. hunt a rival who is carrying plenty (short bursts, then back to work)
+  s.cd -= sk.replan;
+  if (s.hunt > 0) {
+    s.hunt -= sk.replan;
+    const o = w.bots[s.target];
+    if (o && Math.hypot(o.x - b.x, o.y - b.y) < 600) { s.mode = MODE_HUNT; s.tx = o.x + o.vx * 0.35; s.ty = o.y + o.vy * 0.35; return; }
+    s.hunt = 0;
+  }
+  if (sk.aggr > 0 && s.cd <= 0 && b.carried < s.bankAt * 0.85 && w.rng() < sk.aggr) {
+    let best: Bot | null = null, bs = 0;
+    for (const o of w.bots) {
+      if (o === b || o.invuln > 0) continue;
+      const d = Math.hypot(o.x - b.x, o.y - b.y);
+      if (d > 420 || o.carried < 25 || o.mass > b.mass * 1.6 + 0.5) continue;
+      const sc = o.carried / (d + 120);
+      if (sc > bs) { bs = sc; best = o; }
+    }
+    if (best) { s.mode = MODE_HUNT; s.target = best.id; s.hunt = 2.5; s.cd = 6 + w.rng() * 5; s.tx = best.x; s.ty = best.y; return; }
+  }
+
+  // 4. collect: the best-looking piece out of a handful of samples
+  s.mode = MODE_COLLECT;
+  let bx = 0, by = 0, bv = -1;
+  for (let k = 0; k < sk.samples; k++) {
+    const i = Math.floor(w.rng() * w.top);
+    if (!w.alive[i] || w.own[i] >= 0) continue;
+    const dx = w.X[i] - b.x, dy = w.Y[i] - b.y, d = Math.hypot(dx, dy);
+    if (d > 1100) continue;
+    // a feeding crusher is no place to browse
+    if (w.phase === 'feed' && Math.hypot(w.X[i], w.Y[i]) < 700 && b.carried < 12) continue;
+    const sc = w.val(i) ** 1.2 / (d + 90);
+    if (sc > bv) { bv = sc; bx = w.X[i]; by = w.Y[i]; }
+  }
+  if (bv < 0) { const p = w.randPoint(ARENA - 300, 100); bx = p.x; by = p.y; }
+  s.tx = bx; s.ty = by;
+  void SURGE;
+}

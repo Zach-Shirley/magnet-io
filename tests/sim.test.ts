@@ -1,0 +1,90 @@
+import { describe, it, expect } from 'vitest';
+import { World, DT, MAXP, CRUSH_R, ARENA } from '../src/sim';
+import { think } from '../src/ai';
+
+function make(seed = 1, bots = 6, secs = 60) {
+  const w = new World(seed, secs); w.think = think;
+  for (let i = 0; i < bots; i++) w.addBot('b' + i, false, 1 + (i % 3), i);
+  w.fillArena();
+  return w;
+}
+const run = (w: World, s: number) => { for (let i = 0; i < s * 60; i++) { w.step(DT); w.events.length = 0; } };
+
+describe('world', () => {
+  it('is deterministic for a seed', () => {
+    const a = make(5), b = make(5);
+    run(a, 20); run(b, 20);
+    expect(a.bots.map(x => Math.round(x.banked))).toEqual(b.bots.map(x => Math.round(x.banked)));
+    expect(a.bots.map(x => Math.round(x.x))).toEqual(b.bots.map(x => Math.round(x.x)));
+  });
+  it('keeps every bot inside the arena and the books balanced', () => {
+    const w = make(2, 12);
+    for (let i = 0; i < 60 * 40; i++) {
+      w.step(DT); w.events.length = 0;
+      for (const b of w.bots) expect(Math.hypot(b.x, b.y)).toBeLessThanOrEqual(ARENA + 1);
+      if (i % 300 === 0) {
+        for (const b of w.bots) {
+          const sum = b.members.reduce((t, m) => t + w.val(m), 0);
+          expect(Math.round(b.carried)).toBe(sum);
+          for (const m of b.members) { expect(w.own[m]).toBe(b.id); expect(w.alive[m]).toBe(1); }
+        }
+        let free = 0; for (let k = 0; k < w.top; k++) if (w.alive[k] && w.own[k] < 0) free++;
+        expect(free).toBe(w.freeCount);
+        expect(w.top).toBeLessThanOrEqual(MAXP);
+      }
+    }
+  }, 60000);
+  it('scrap in reach clings to a bot and makes it bigger', () => {
+    const w = new World(3, 0); const b = w.addBot('me', true, 1, 0); b.x = 800; b.y = 0; b.invuln = 0;
+    w.spawnFree(0);
+    for (let k = 0; k < 30; k++) (w as any).newPiece(b.x + 40 + k * 2, b.y + ((k % 5) - 2) * 6, 0);
+    const r0 = b.r;
+    for (let i = 0; i < 180; i++) { w.step(DT); w.events.length = 0; }
+    expect(b.members.length).toBeGreaterThan(20);
+    expect(b.r).toBeGreaterThan(r0);
+    expect(b.mass).toBeGreaterThan(1);
+  });
+  it('banking at the crusher turns carried scrap into permanent score', () => {
+    const w = new World(4, 0); const b = w.addBot('me', true, 1, 0); b.x = 0; b.y = 420; b.invuln = 0;
+    for (let k = 0; k < 20; k++) (w as any).newPiece(b.x + (k - 10) * 4, b.y + 22, 0);
+    for (let i = 0; i < 120; i++) { w.step(DT); w.events.length = 0; }
+    expect(b.carried).toBeGreaterThan(10);
+    const before = b.carried;
+    for (let i = 0; i < 360; i++) { const d = Math.hypot(b.x, b.y) || 1; b.ax = -b.x / d * Math.min(1, d / 80); b.ay = -b.y / d * Math.min(1, d / 80); w.step(DT); w.events.length = 0; }
+    expect(b.banked).toBeGreaterThanOrEqual(before * 0.8);
+    expect(Math.hypot(b.x, b.y)).toBeLessThan(CRUSH_R + 80);
+  });
+  it('a blast flings the whole cluster forwards and goes on cooldown', () => {
+    const w = new World(6, 0); const b = w.addBot('me', true, 1, 0); b.x = 700; b.y = 0; b.invuln = 0; b.blastCd = 0;
+    for (let k = 0; k < 25; k++) (w as any).newPiece(b.x + (k % 5) * 6, b.y + Math.floor(k / 5) * 6, 0);
+    for (let i = 0; i < 100; i++) { w.step(DT); w.events.length = 0; }
+    const n = b.members.length; expect(n).toBeGreaterThan(10);
+    b.fx = 1; b.fy = 0; b.ax = 0; b.ay = 0;
+    expect(w.blast(b)).toBe(true);
+    expect(b.members.length).toBe(0);
+    expect(w.blast(b)).toBe(false);
+    for (let i = 0; i < 12; i++) { w.step(DT); w.events.length = 0; }
+    let ahead = 0; for (let k = 0; k < w.top; k++) if (w.alive[k] && w.own[k] < 0 && w.X[k] > b.x + 40) ahead++;
+    expect(ahead).toBeGreaterThan(n * 0.5);
+  });
+  it('a hard ram shakes scrap loose from the loser', () => {
+    const w = new World(7, 0); const a = w.addBot('a', true, 1, 0), v = w.addBot('v', true, 1, 1);
+    a.invuln = v.invuln = 0; a.x = 600; a.y = 0; v.x = 640; v.y = 0; v.vx = 0;
+    for (let k = 0; k < 40; k++) (w as any).newPiece(v.x + 40 + (k % 8) * 5, v.y + Math.floor(k / 8) * 5 - 12, 0);
+    for (let i = 0; i < 60; i++) { w.step(DT); w.events.length = 0; }
+    const before = v.members.length; expect(before).toBeGreaterThan(15);
+    a.x = v.x - v.r - a.r - 10; a.y = v.y; a.vx = 330; a.vy = 0;
+    for (let i = 0; i < 6; i++) { a.vx = 330; w.step(DT); w.events.length = 0; }
+    expect(v.members.length).toBeLessThan(before);
+  });
+  it('higher skill banks more over a full round (simulation)', () => {
+    const w = new World(11, 180); w.think = think;
+    for (let i = 0; i < 30; i++) w.addBot('b' + i, false, (i % 3) + 1, i % 12);
+    w.fillArena();
+    while (!w.over) { w.step(DT); w.events.length = 0; }
+    const avg = (s: number) => { const l = w.bots.filter(b => b.skill === s); return l.reduce((t, b) => t + b.banked, 0) / l.length; };
+    console.log('avg banked: rookie', avg(1).toFixed(0), 'scrapper', avg(2).toFixed(0), 'boss', avg(3).toFixed(0));
+    expect(avg(3)).toBeGreaterThan(avg(2) * 1.05);
+    expect(avg(2)).toBeGreaterThan(avg(1) * 1.1);
+  }, 120000);
+});

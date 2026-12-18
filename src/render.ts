@@ -1,0 +1,245 @@
+import { World, ARENA, CRUSH_R, MOUTH_R, TIERS, SURGE, BLAST_CD, type Bot, type Ev } from './sim';
+import { SKINS } from './meta';
+
+interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; col: string; size: number; ring: boolean }
+export interface Cam { x: number; y: number; zoom: number }
+export interface Hud { stickX: number; stickY: number; stickBase: { x: number; y: number } | null; stickAt: { x: number; y: number } | null }
+
+const sprites = new Map<string, HTMLCanvasElement>();
+function sprite(tier: number, skin: number): HTMLCanvasElement {
+  const key = tier + ':' + skin;
+  let c = sprites.get(key);
+  if (c) return c;
+  const r = TIERS[tier].r, S = Math.ceil(r * 2 * 3 + 8);
+  c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  g.translate(S / 2, S / 2); g.scale(3, 3);
+  const rim = skin < 0 ? '#8895a6' : SKINS[skin].a, hi = skin < 0 ? '#d7dee8' : SKINS[skin].b;
+  // a hex nut: rim colour, steel face, dark hole
+  g.beginPath();
+  for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k + 0.3; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath();
+  const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, hi); gr.addColorStop(1, rim);
+  g.fillStyle = gr; g.fill(); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke();
+  g.beginPath(); g.arc(0, 0, r * 0.38, 0, 7); g.fillStyle = 'rgba(8,10,16,0.85)'; g.fill();
+  if (tier === 2) { g.beginPath(); g.arc(0, 0, r * 0.7, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke(); }
+  sprites.set(key, c);
+  return c;
+}
+
+export class Renderer {
+  ctx: CanvasRenderingContext2D;
+  w = 0; h = 0; dpr = 1; scale = 1;
+  parts: Part[] = [];
+  shake = 0;
+  flash = 0;
+  frameMs = 16;
+  constructor(public canvas: HTMLCanvasElement) { this.ctx = canvas.getContext('2d', { alpha: false })!; }
+
+  resize(cssW: number, cssH: number, dpr: number) {
+    this.dpr = dpr; this.w = cssW; this.h = cssH;
+    this.canvas.width = Math.round(cssW * dpr); this.canvas.height = Math.round(cssH * dpr);
+  }
+
+  /** React to what the sim reports this frame. */
+  fx(evs: Ev[], me: Bot | null, w: World, low: boolean) {
+    for (const e of evs) {
+      const mine = me && (e.b === me.id || (e.k === 'hit' && e.v === me.id));
+      switch (e.k) {
+        case 'ram': this.burst(e.x, e.y, '#ffd27a', Math.min(14, 4 + e.v), 220, low); if (mine) this.shake = Math.max(this.shake, 6 + Math.min(8, e.v)); break;
+        case 'whip': this.burst(e.x, e.y, '#ffffff', 5, 160, low); if (mine) this.shake = Math.max(this.shake, 3); break;
+        case 'hit': this.burst(e.x, e.y, '#ff6a3d', 12, 280, low); if (mine) this.shake = Math.max(this.shake, 8); break;
+        case 'blast': this.ring(e.x, e.y, SKINS[w.bots[e.b].skin].glow, 300, true); this.burst(e.x, e.y, SKINS[w.bots[e.b].skin].b, 16, 380, low); if (mine) this.shake = Math.max(this.shake, 9); break;
+        case 'bank': if (!low || Math.random() < 0.4) this.burst(e.x, e.y, '#ffe27a', 2, 120, low); break;
+        case 'feed': this.flash = 1; this.shake = Math.max(this.shake, 6); break;
+        case 'pick': if (mine && !low) this.burst(e.x, e.y, '#ffffff', 1, 60, low); break;
+        default: break;
+      }
+    }
+  }
+  burst(x: number, y: number, col: string, n: number, sp: number, low: boolean) {
+    if (this.parts.length > (low ? 140 : 360)) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 7, s = sp * (0.3 + Math.random() * 0.7);
+      this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, size: 2 + Math.random() * 2.5, ring: false });
+    }
+  }
+  ring(x: number, y: number, col: string, size: number, ring = true) { this.parts.push({ x, y, vx: 0, vy: 0, life: 0.45, max: 0.45, col, size, ring }); }
+
+  draw(w: World, cam: Cam, me: Bot | null, hud: Hud | null, dt: number, low: boolean) {
+    const g = this.ctx, W = this.w, H = this.h, z = cam.zoom, dpr = this.dpr;
+    this.shake *= Math.pow(0.001, dt); if (this.shake < 0.3) this.shake = 0;
+    const sx = this.shake ? (Math.random() - 0.5) * this.shake : 0, sy = this.shake ? (Math.random() - 0.5) * this.shake : 0;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#05070b'; g.fillRect(0, 0, W, H);
+    g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + sx), dpr * (H / 2 - cam.y * z + sy));
+    const vw = W / z / 2 + 40, vh = H / z / 2 + 40;
+    const x0 = cam.x - vw, x1 = cam.x + vw, y0 = cam.y - vh, y1 = cam.y + vh;
+
+    // floor
+    const fl = g.createRadialGradient(0, 0, 100, 0, 0, ARENA);
+    fl.addColorStop(0, '#1a1d27'); fl.addColorStop(0.7, '#121520'); fl.addColorStop(1, '#0b0d14');
+    g.beginPath(); g.arc(0, 0, ARENA, 0, 7); g.fillStyle = fl; g.fill();
+    g.save(); g.clip();
+    g.strokeStyle = 'rgba(160,190,230,0.055)'; g.lineWidth = 1.5 / z * 0.8 + 0.5; g.beginPath();
+    const gs = 120;
+    for (let x = Math.floor(x0 / gs) * gs; x <= x1; x += gs) { g.moveTo(x, y0); g.lineTo(x, y1); }
+    for (let y = Math.floor(y0 / gs) * gs; y <= y1; y += gs) { g.moveTo(x0, y); g.lineTo(x1, y); }
+    g.stroke(); g.restore();
+    // wall: hazard stripes
+    g.lineWidth = 16; g.setLineDash([34, 34]); g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, ARENA + 8, 0, 7); g.stroke();
+    g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, ARENA + 8, 0, 7); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+
+    this.crusher(g, w, z, x0, x1, y0, y1);
+
+    // free scrap
+    const free = sprite;
+    for (let i = 0; i < w.top; i++) {
+      if (!w.alive[i] || w.own[i] >= 0) continue;
+      const x = w.X[i], y = w.Y[i];
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const t = w.tier[i], r = TIERS[t].r, s = free(t, w.hotT[i] > 0 ? w.hotOwner[i] >= 0 ? w.bots[w.hotOwner[i]].skin : -1 : -1);
+      const d = (r * 2 + 2.7) * 1.25;
+      g.drawImage(s, x - d / 2, y - d / 2, d, d);
+    }
+    // clusters: chains first, then pieces
+    for (const b of w.bots) {
+      if (!b.members.length) continue;
+      if (b.x < x0 - 260 || b.x > x1 + 260 || b.y < y0 - 260 || b.y > y1 + 260) continue;
+      const sk = SKINS[b.skin];
+      g.beginPath();
+      for (const m of b.members) {
+        const p = w.par[m];
+        g.moveTo(w.X[m], w.Y[m]);
+        if (p >= 0) g.lineTo(w.X[p], w.Y[p]); else g.lineTo(b.x, b.y);
+      }
+      g.strokeStyle = sk.glow; g.globalAlpha = 0.35; g.lineWidth = 2.2; g.stroke(); g.globalAlpha = 1;
+      for (const m of b.members) {
+        const x = w.X[m], y = w.Y[m];
+        const t = w.tier[m], d = TIERS[t].r * 2 + 2.7;
+        g.drawImage(sprite(t, b.skin), x - d / 2, y - d / 2, d, d);
+      }
+    }
+    // cores
+    for (const b of w.bots) {
+      if (b.x < x0 - 60 || b.x > x1 + 60 || b.y < y0 - 60 || b.y > y1 + 60) continue;
+      this.core(g, b, b === me, w, z, low);
+    }
+    // particles
+    this.particlesDraw(g, dt, low);
+
+    // ---- screen space
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.overlay(g, w, cam, me, hud);
+  }
+
+  private crusher(g: CanvasRenderingContext2D, w: World, z: number, x0: number, x1: number, y0: number, y1: number) {
+    if (x1 < -900 || x0 > 900 || y1 < -900 || y0 > 900) return;
+    const feed = w.phase === 'feed', warn = w.phase === 'warn', t = performance.now() / 1000;
+    if (feed) {
+      const g2 = g.createRadialGradient(0, 0, CRUSH_R, 0, 0, 760);
+      g2.addColorStop(0, 'rgba(255,90,60,0.28)'); g2.addColorStop(1, 'rgba(255,90,60,0)');
+      g.fillStyle = g2; g.beginPath(); g.arc(0, 0, 760, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,140,90,0.35)'; g.lineWidth = 3;
+      for (let k = 0; k < 4; k++) { const rr = 760 * (((t * 0.6 + k / 4) % 1)); g.beginPath(); g.arc(0, 0, 760 - rr, 0, 7); g.globalAlpha = 1 - (760 - rr) / 760 * 0.2; g.stroke(); }
+      g.globalAlpha = 1;
+    } else if (warn) {
+      const p = (Math.sin(t * 9) + 1) / 2;
+      g.strokeStyle = `rgba(255,90,60,${0.25 + 0.4 * p})`; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 340 + p * 30, 0, 7); g.stroke();
+    }
+    // teeth
+    const rot = t * (feed ? 1.6 : 0.35);
+    g.save(); g.rotate(rot);
+    g.fillStyle = feed ? '#e0553a' : '#4a5163';
+    for (let k = 0; k < 14; k++) {
+      g.save(); g.rotate((Math.PI * 2 * k) / 14);
+      g.beginPath(); g.moveTo(CRUSH_R - 10, -13); g.lineTo(CRUSH_R + 18, -7); g.lineTo(CRUSH_R + 18, 7); g.lineTo(CRUSH_R - 10, 13); g.closePath(); g.fill();
+      g.restore();
+    }
+    g.restore();
+    const body = g.createRadialGradient(0, 0, 10, 0, 0, CRUSH_R);
+    body.addColorStop(0, '#05060a'); body.addColorStop(0.82, '#0c0e15'); body.addColorStop(1, feed ? '#ff7a4d' : '#3c4358');
+    g.fillStyle = body; g.beginPath(); g.arc(0, 0, CRUSH_R, 0, 7); g.fill();
+    g.lineWidth = 5; g.strokeStyle = feed ? '#ffb27a' : warn ? '#ff8a5c' : '#6b748b'; g.beginPath(); g.arc(0, 0, MOUTH_R, 0, 7); g.stroke();
+    g.fillStyle = feed ? '#ffd9b3' : '#9aa4bd'; g.font = '800 15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(feed ? 'x2' : 'BANK', 0, 0);
+  }
+
+  private core(g: CanvasRenderingContext2D, b: Bot, mine: boolean, w: World, z: number, low: boolean) {
+    const sk = SKINS[b.skin], r = b.r;
+    if (b.invuln > 0 && Math.floor(b.invuln * 8) % 2) g.globalAlpha = 0.5;
+    if (!low) {
+      g.beginPath(); g.arc(b.x, b.y, r + 7, 0, 7); g.fillStyle = sk.glow; g.globalAlpha *= 0.16; g.fill(); g.globalAlpha = b.invuln > 0 && Math.floor(b.invuln * 8) % 2 ? 0.5 : 1;
+    }
+    if (mine) { g.beginPath(); g.arc(b.x, b.y, 55 + r * 2.8, 0, 7); g.strokeStyle = sk.glow; g.globalAlpha *= 0.14; g.lineWidth = 2; g.setLineDash([6, 8]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    const gr = g.createRadialGradient(b.x - r * 0.3, b.y - r * 0.35, r * 0.1, b.x, b.y, r);
+    gr.addColorStop(0, sk.b); gr.addColorStop(0.55, sk.a); gr.addColorStop(1, '#10131c');
+    g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fillStyle = gr; g.fill();
+    g.lineWidth = 2.4; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.stroke();
+    // the horseshoe on the facing side
+    const fa = Math.atan2(b.fy, b.fx);
+    g.beginPath(); g.arc(b.x, b.y, r * 0.66, fa - 1.25, fa + 1.25);
+    g.lineWidth = Math.max(3, r * 0.3); g.lineCap = 'round'; g.strokeStyle = 'rgba(10,12,20,0.75)'; g.stroke();
+    g.lineWidth = Math.max(1.6, r * 0.14); g.strokeStyle = sk.b; g.stroke(); g.lineCap = 'butt';
+    // eyes
+    const ex = Math.cos(fa) * r * 0.2, ey = Math.sin(fa) * r * 0.2, px = -Math.sin(fa) * r * 0.26, py = Math.cos(fa) * r * 0.26;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.arc(b.x + px * s - ex * 0.5, b.y + py * s - ey * 0.5, r * 0.15, 0, 7); g.fillStyle = '#fff'; g.fill();
+      g.beginPath(); g.arc(b.x + px * s + ex * 0.2, b.y + py * s + ey * 0.2, r * 0.07, 0, 7); g.fillStyle = '#10131c'; g.fill();
+    }
+    g.globalAlpha = 1;
+    if (mine && b.blastCd > 0) {
+      g.beginPath(); g.arc(b.x, b.y, r + 4, -Math.PI / 2, -Math.PI / 2 + (1 - b.blastCd / BLAST_CD) * Math.PI * 2);
+      g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.7)'; g.stroke();
+    } else if (mine) { g.beginPath(); g.arc(b.x, b.y, r + 4, 0, 7); g.lineWidth = 3; g.strokeStyle = sk.glow; g.stroke(); }
+    // name
+    if (z > 0.18) {
+      g.font = `700 ${Math.max(11, 12 / z * 0.62)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.fillStyle = mine ? '#ffffff' : 'rgba(255,255,255,0.78)';
+      g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3;
+      const label = mine ? 'YOU' : b.name;
+      g.strokeText(label, b.x, b.y - r - 9); g.fillText(label, b.x, b.y - r - 9);
+    }
+    void w;
+  }
+
+  private particlesDraw(g: CanvasRenderingContext2D, dt: number, low: boolean) {
+    void low;
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.parts.splice(i, 1); continue; }
+      const k = p.life / p.max;
+      if (p.ring) {
+        const rr = p.size * (1 - k) + 10;
+        g.beginPath(); g.arc(p.x, p.y, rr, 0, 7); g.lineWidth = 5 * k + 1; g.strokeStyle = p.col; g.globalAlpha = k; g.stroke(); g.globalAlpha = 1;
+      } else {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94;
+        g.globalAlpha = Math.min(1, k * 1.6); g.fillStyle = p.col; g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); g.globalAlpha = 1;
+      }
+    }
+  }
+
+  private overlay(g: CanvasRenderingContext2D, w: World, cam: Cam, me: Bot | null, hud: Hud | null) {
+    const W = this.w, H = this.h;
+    // pointer to the crusher when it is off screen
+    const cx = (0 - cam.x) * cam.zoom + W / 2, cy = (0 - cam.y) * cam.zoom + H / 2;
+    if (me && (cx < 20 || cx > W - 20 || cy < 70 || cy > H - 20)) {
+      const a = Math.atan2(cy - H / 2, cx - W / 2), px = W / 2 + Math.cos(a) * Math.min(W, H) * 0.36, py = H / 2 + Math.sin(a) * Math.min(W, H) * 0.36;
+      g.save(); g.translate(px, py); g.rotate(a);
+      g.fillStyle = w.phase === 'feed' ? '#ffb27a' : 'rgba(255,255,255,0.55)';
+      g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -10); g.lineTo(-3, 0); g.lineTo(-8, 10); g.closePath(); g.fill();
+      g.restore();
+      g.font = '800 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillText('CRUSHER', px - Math.cos(a) * 26, py - Math.sin(a) * 26 + 4);
+    }
+    if (hud?.stickBase && hud.stickAt) {
+      g.beginPath(); g.arc(hud.stickBase.x, hud.stickBase.y, 54, 0, 7); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(hud.stickAt.x, hud.stickAt.y, 24, 0, 7); g.fillStyle = 'rgba(255,255,255,0.28)'; g.fill();
+    }
+    if (this.flash > 0) { g.fillStyle = `rgba(255,120,80,${this.flash * 0.25})`; g.fillRect(0, 0, W, H); this.flash = Math.max(0, this.flash - 0.04); }
+    // danger vignette while feeding
+    if (w.phase === 'feed') { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); v.addColorStop(0, 'rgba(255,70,40,0)'); v.addColorStop(1, 'rgba(255,70,40,0.22)'); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+    void SURGE;
+  }
+}
