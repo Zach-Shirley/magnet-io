@@ -21,7 +21,7 @@ let seed = (Date.now() & 0xffff) + 1;
 function newWorld(playing: boolean) {
   seed++;
   const timed = profile.mode === 'timed';
-  world = new World(seed * 7919, playing && timed ? ROUND : 0);
+  world = new World(seed * 7919, playing && timed ? ROUND : 0, profile.map);
   world.think = think;
   const mix = MIX[profile.diff] ?? MIX[2];
   me = world.addBot(playing ? 'You' : NAMES[0], playing, 2, playing ? profile.skin : 0);
@@ -111,7 +111,7 @@ function toMenu() {
 function roundInfo(over: boolean): RoundInfo {
   const s = me.stats;
   world.rankBots();
-  return { banked: s.banked, maxCarried: s.maxCarried, stolen: s.stolen, blastHits: s.blastHits, rammed: s.rammed, surgeBanked: s.surgeBanked, banks: s.banks, rank: me.rank, mode: profile.mode, diff: profile.diff, secs: world.t, over };
+  return { banked: s.banked, maxCarried: s.maxCarried, stolen: s.stolen, blastHits: s.blastHits, rammed: s.rammed, surgeBanked: s.surgeBanked, banks: s.banks, rank: me.rank, mode: profile.mode, diff: profile.diff, map: profile.map, secs: world.t, over };
 }
 function checkAchs(info: RoundInfo): string[] {
   const got: string[] = [];
@@ -130,7 +130,7 @@ function finishRound(over: boolean): string[] {
   const fresh = checkAchs(info);
   t.banked += info.banked; t.rammed += info.rammed; t.stolen += info.stolen; t.blastHits += info.blastHits; t.surgeBanked += info.surgeBanked;
   if (over) { t.rounds++; if (info.rank === 1) t.wins++; }
-  const k = `${profile.mode}-${profile.diff}`;
+  const k = bestKey();
   if (info.banked > (profile.best[k] ?? 0)) profile.best[k] = Math.round(info.banked);
   checkAchs(info);
   saveProfile(profile);
@@ -143,7 +143,7 @@ function showResults() {
   const rows = rk.slice(0, 7);
   if (!rows.includes(me)) rows.push(me);
   $('res-table').innerHTML = rows.map(b => `<div class="${b === me ? 'me' : ''}"><span>${b.rank}. ${b === me ? 'You' : b.name}</span><span>${Math.round(b.banked)}</span></div>`).join('');
-  const k = `${profile.mode}-${profile.diff}`;
+  const k = bestKey();
   $('res-note').textContent = `Best on this setting: ${Math.round(profile.best[k] ?? 0)}`;
   $('res-unlocks').textContent = unlocked.length ? 'New unlock: ' + unlocked.map(id => ACHS.find(a => a.id === id)!.name).join(', ') : '';
   play(me.rank <= 3 ? 'win' : 'lose');
@@ -157,17 +157,21 @@ $('pause').onclick = () => { play('click'); togglePause(); };
 $('resume').onclick = () => { play('click'); togglePause(); };
 
 // ───────────── menu
+const bestKey = () => `${profile.mode}-${profile.diff}${profile.map ? '-m' + profile.map : ''}`;
+const bestLabel = (k: string) => { const [m, d, mp] = k.split('-'); return `${m === 'timed' ? '3-min' : 'endless'} ${['', 'easy', 'normal', 'hard'][Number(d)]}${mp ? ' pillars' : ''}`; };
 function renderMenu() {
   for (const b of document.querySelectorAll<HTMLElement>('#seg-diff button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.diff));
+  for (const b of document.querySelectorAll<HTMLElement>('#seg-map button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.map));
   for (const b of document.querySelectorAll<HTMLElement>('#seg-mode button')) b.setAttribute('aria-pressed', String(b.dataset.v === profile.mode));
   $('skins').innerHTML = SKINS.map(s => {
     const open = skinUnlocked(profile, s.id), a = ACHS.find(x => x.skin === s.id);
     return `<button type="button" class="${open ? '' : 'locked'}" data-i="${s.id}" aria-pressed="${profile.skin === s.id}" title="${open ? s.name : `${s.name}: ${a ? a.desc : ''}`}" aria-label="${s.name}${open ? '' : ', locked: ' + (a?.desc ?? '')}" style="background:radial-gradient(circle at 35% 30%, ${s.b}, ${s.a} 65%, #10131c)"></button>`;
   }).join('');
-  const best = Object.entries(profile.best).map(([k, v]) => `${k.replace('timed-', '3-min ').replace('endless-', 'endless ').replace(/ ?(\d)$/, (_m, d) => ' ' + ['', 'easy', 'normal', 'hard'][Number(d)])} ${Math.round(v)}`);
+  const best = Object.entries(profile.best).map(([k, v]) => `${bestLabel(k)} ${Math.round(v)}`);
   $('records').textContent = best.length ? 'Best: ' + best.join(' · ') : '';
 }
 $('seg-diff').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.diff = Number(b.dataset.v); saveProfile(profile); play('click'); renderMenu(); } });
+$('seg-map').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.map = Number(b.dataset.v); saveProfile(profile); play('click'); renderMenu(); newWorld(false); } });
 $('seg-mode').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.mode = b.dataset.v as 'timed' | 'endless'; saveProfile(profile); play('click'); renderMenu(); } });
 $('skins').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
@@ -205,7 +209,8 @@ let hintStage = 0;
 function hintDone(n: number) { if (hintStage <= n) hintStage = n + 1; if (hintStage >= 3 && !profile.seenHelp) { profile.seenHelp = true; saveProfile(profile); } }
 function toast(t: string) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = '★ ' + t;
-  $('toasts').appendChild(d); setTimeout(() => d.remove(), 3700);
+  const box = $('toasts'); while (box.children.length >= 2) box.firstElementChild!.remove();
+  box.appendChild(d); setTimeout(() => d.remove(), 3700);
 }
 let bannerT = 0;
 function banner(t: string, ms = 0) { const b = $('banner'); b.textContent = t; b.classList.toggle('on', !!t); bannerT = ms ? performance.now() + ms : 0; }
@@ -263,7 +268,7 @@ function handleEvents() {
 // ───────────── loop
 let acc = 0, last = performance.now(), achT = 0, slow = 0, low = false, dprScale = 1;
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2) * dprScale;
+  const dpr = Math.min(devicePixelRatio || 1, 1.5) * dprScale;
   R.resize(innerWidth, innerHeight, dpr);
 }
 addEventListener('resize', resize);
@@ -291,8 +296,8 @@ function frame(now: number) {
   if (!demo && !paused && (achT -= dt) <= 0) { achT = 1; checkAchs(roundInfo(false)); }
   // adaptive quality: if frames run long for a couple of seconds, draw fewer pixels and effects
   R.frameMs += (performance.now() - t0 + (dt * 1000 - 16.7 > 0 ? dt * 1000 - 16.7 : 0) - R.frameMs) * 0.05;
-  if (dt > 0.026 && !demo) slow += dt; else slow = Math.max(0, slow - dt * 0.5);
-  if (slow > 2.5 && dprScale > 0.6) { dprScale -= 0.2; low = true; slow = 0; resize(); }
+  if (dt > 0.023 && !demo) slow += dt; else slow = Math.max(0, slow - dt * 0.5);
+  if (slow > 1.6 && dprScale > 0.55) { dprScale -= 0.2; low = true; slow = 0; resize(); }
 }
 
 syncSound();
@@ -301,4 +306,4 @@ newWorld(false);
 resize();
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-(window as unknown as Record<string, unknown>).__mag = { get world() { return world; }, get me() { return me; }, get demo() { return demo; }, get paused() { return paused; }, profile, SKILL_NAMES };
+(window as unknown as Record<string, unknown>).__mag = { R, cam: () => cam, get world() { return world; }, get me() { return me; }, get demo() { return demo; }, get paused() { return paused; }, profile, SKILL_NAMES };

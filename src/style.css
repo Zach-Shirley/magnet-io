@@ -39,11 +39,11 @@ body { background: var(--bg); }
 .blast i { position: absolute; inset: 0; background: rgba(5, 7, 12, 0.72); transform-origin: bottom; transform: scaleY(0); }
 .blast.cool { box-shadow: none; filter: saturate(0.5); }
 .blast:active { transform: scale(0.94); }
-.toasts { position: absolute; left: 0; right: 0; top: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.toasts { position: absolute; left: 0; right: 0; top: 215px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { background: rgba(20, 24, 36, 0.92); border: 1px solid var(--a1); border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 14px; box-shadow: 0 0 24px rgba(255, 176, 46, 0.4); animation: toast 3.6s forwards; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(-10px); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 
-.skins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.skins { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
 .skins button { aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.18); cursor: pointer; padding: 0; position: relative; }
 .skins button[aria-pressed='true'] { border-color: #fff; box-shadow: 0 0 16px rgba(255, 255, 255, 0.5); }
 .skins button.locked { filter: grayscale(1) brightness(0.45); cursor: help; }
@@ -63,3 +63,6 @@ body { background: var(--bg); }
 #res-unlocks { text-align: center; color: var(--a1); font-weight: 800; font-size: 14px; }
 @media (max-width: 520px) { .lb { min-width: 128px; font-size: 11px; } .hud .pill { font-size: 14px; } }
 @media (hover: hover) and (pointer: fine) { .hint { bottom: 24px; } }
+
+/* soft vignette on the compositor, not in the canvas */
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45) 100%); }

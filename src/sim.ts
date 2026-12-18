@@ -46,6 +46,15 @@ export interface Bot {
 }
 
 export type Phase = 'calm' | 'warn' | 'feed';
+export interface Obstacle { x: number; y: number; r: number }
+export const MAPS = ['Scrapyard', 'Pillar Works'];
+export function mapObstacles(map: number): Obstacle[] {
+  if (map !== 1) return [];
+  const o: Obstacle[] = [];
+  for (let k = 0; k < 6; k++) { const a = (Math.PI * 2 * k) / 6 + 0.26; o.push({ x: Math.cos(a) * 520, y: Math.sin(a) * 520, r: 62 }); }
+  for (let k = 0; k < 10; k++) { const a = (Math.PI * 2 * k) / 10; o.push({ x: Math.cos(a) * 1010, y: Math.sin(a) * 1010, r: 56 }); }
+  return o;
+}
 
 export class World {
   t = 0; over = false; duration: number;
@@ -75,8 +84,9 @@ export class World {
   private fill = new Int32Array(this.gw * this.gw);
   private hasOwned = new Uint8Array(this.gw * this.gw);
 
-  constructor(seed: number, duration: number) {
-    this.rng = mulberry(seed);
+  obs: Obstacle[] = [];
+  constructor(seed: number, duration: number, public map = 0) {
+    this.rng = mulberry(seed); this.obs = mapObstacles(map);
     this.duration = duration;
     for (let i = 0; i < 6; i++) this.piles.push(this.randPoint(ARENA - 200, 260));
   }
@@ -88,8 +98,10 @@ export class World {
   addBot(name: string, human: boolean, skill: number, skin: number): Bot {
     const id = this.bots.length;
     const a = this.rng() * Math.PI * 2, d = 500 + this.rng() * 800;
+    let sx = Math.cos(a) * d, sy = Math.sin(a) * d;
+    for (const o of this.obs) if (hyp(sx - o.x, sy - o.y) < o.r + 60) { sx += (sx - o.x) * 0.8; sy += (sy - o.y) * 0.8; }
     const b: Bot = {
-      id, name, human, skill, skin, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, ax: 0, ay: 0, fx: 1, fy: 0,
+      id, name, human, skill, skin, x: sx, y: sy, vx: 0, vy: 0, ax: 0, ay: 0, fx: 1, fy: 0,
       r: 15, mass: 1, members: [], carried: 0, banked: 0, blastCd: 2, invuln: 2.5, ramCd: new Float32Array(64),
       stats: { banked: 0, maxCarried: 0, stolen: 0, blastHits: 0, rammed: 0, surgeBanked: 0, banks: 0, blasts: 0, lost: 0, mode: [0, 0, 0, 0] },
       ai: { t: 0, tx: 0, ty: 0, mode: 0, noise: 0, bankAt: 40, target: -1, cd: 0, hunt: 0 }, rank: 0,
@@ -128,7 +140,7 @@ export class World {
       this.newPiece(p.x, p.y, this.rollTier());
     }
   }
-  fillArena() { for (let k = 0; k < 4; k++) this.spawnFree(this.freeTarget); }
+  fillArena() { for (let k = 0; k < 40 && this.freeCount < this.freeTarget; k++) this.spawnFree(this.freeTarget - this.freeCount); }
 
   /** Value of one piece */
   val(i: number) { return TIERS[this.tier[i]].v; }
@@ -270,6 +282,10 @@ export class World {
     const cap = (this.phase === 'feed' ? maxSp * 1.5 : maxSp * 1.12) * Math.max(0.35, Math.min(1, al > 0.01 ? m : 1));
     if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
     b.x += b.vx * dt; b.y += b.vy * dt;
+    for (const o of this.obs) {
+      const dx = b.x - o.x, dy = b.y - o.y, dd = hyp(dx, dy), min = o.r + b.r;
+      if (dd < min && dd > 0.01) { const nx = dx / dd, ny = dy / dd; b.x = o.x + nx * min; b.y = o.y + ny * min; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; } }
+    }
     const d = hyp(b.x, b.y), lim = ARENA - b.r - 6;
     if (d > lim) { const nx = b.x / d, ny = b.y / d; b.x = nx * lim; b.y = ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; } }
   }
@@ -375,6 +391,12 @@ export class World {
       }
       const d = hyp(this.X[i], this.Y[i]);
       if (d > ARENA - 8) { const k = (ARENA - 8) / d; this.X[i] *= k; this.Y[i] *= k; }
+      for (const o of this.obs) {
+        const dx = this.X[i] - o.x, dy = this.Y[i] - o.y;
+        if (dx > o.r + 20 || dx < -o.r - 20 || dy > o.r + 20 || dy < -o.r - 20) continue;
+        const dd = hyp(dx, dy), min = o.r + ri;
+        if (dd < min && dd > 0.01) { this.X[i] = o.x + (dx / dd) * min; this.Y[i] = o.y + (dy / dd) * min; }
+      }
     }
   }
 
@@ -395,7 +417,10 @@ export class World {
             if (oj < 0 || !this.alive[j]) continue;
             if (this.lockT[i] > 0 && this.lockOwner[i] === oj) continue;
             const dx = this.X[j] - this.X[i], dy = this.Y[j] - this.Y[i], rr = ri + this.rad(j) + 1.5;
-            if (dx * dx + dy * dy < rr * rr) { if (this.attach(this.bots[oj], i, j)) { done = true; break; } }
+            if (dx * dx + dy * dy < rr * rr) {
+              if (this.hotT[i] > 0) { if (oj !== this.hotOwner[i] && this.bots[oj].invuln <= 0) { this.hotStrike(i, this.bots[oj]); done = true; break; } continue; }
+              if (this.attach(this.bots[oj], i, j)) { done = true; break; }
+            }
           }
         }
         // a flung piece that reaches a rival's core
@@ -409,17 +434,20 @@ export class World {
   private hotHit(i: number) {
     for (const v of this.bots) {
       if (v.id === this.hotOwner[i] || v.invuln > 0) continue;
-      if (hyp(v.x - this.X[i], v.y - this.Y[i]) < v.r + this.rad(i)) {
-        const sh = this.bots[this.hotOwner[i]];
-        const n = 2 + Math.floor(Math.sqrt(v.members.length) * 0.45);
-        const sx = (this.X[i] - this.PX[i]) / DT, sy = (this.Y[i] - this.PY[i]) / DT;
-        this.knockOff(v, n, this.X[i] - sx * 0.05, this.Y[i] - sy * 0.05, 330);
-        v.vx += sx * 0.22 / v.mass; v.vy += sy * 0.22 / v.mass;
-        this.hotT[i] = 0; sh.stats.blastHits++;
-        this.events.push({ k: 'hit', x: v.x, y: v.y, b: sh.id, v: v.id });
-        return;
-      }
+      if (hyp(v.x - this.X[i], v.y - this.Y[i]) < v.r + this.rad(i)) { this.hotStrike(i, v); return; }
     }
+  }
+  /** A flung piece lands on a rival: it knocks scrap off them and is spent. */
+  private hotStrike(i: number, v: Bot) {
+    const sh = this.bots[this.hotOwner[i]];
+    if (v.ramCd[sh.id] > 0) return; // one volley only hurts so much
+    v.ramCd[sh.id] = 0.4;
+    const n = 2 + Math.floor(Math.sqrt(v.members.length) * 0.45);
+    const sx = (this.X[i] - this.PX[i]) / DT, sy = (this.Y[i] - this.PY[i]) / DT;
+    this.knockOff(v, n, this.X[i] - sx * 0.05, this.Y[i] - sy * 0.05, 330);
+    v.vx += sx * 0.22 / v.mass; v.vy += sy * 0.22 / v.mass;
+    this.hotT[i] = 0; sh.stats.blastHits++;
+    this.events.push({ k: 'hit', x: v.x, y: v.y, b: sh.id, v: v.id });
   }
   private whip(i: number, vx: number, vy: number) {
     const o = this.own[i];

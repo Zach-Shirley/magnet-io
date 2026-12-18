@@ -13,7 +13,11 @@ A little magnet bot in a scrapyard arena. Scrap clings to you in a dangling clus
 - **Blast:** the ⚡ button, a click or Space. Your cluster flies out in a cone; rivals it hits lose scrap. About 6 seconds to recharge.
 - **Bank:** drive into the crusher. Banked points are permanent; bigger hauls pay a bonus.
 - **Feeding (the twist):** every 43 seconds the crusher goes hungry, warns for 4 seconds, then drags everything within range toward it for 7 seconds while banks pay double. Greedy clusters get pulled into a crowd.
-- 29 rivals at three skill levels (Rookie, Scrapper, Boss). The difficulty setting changes the mix. 3-minute rounds or endless. Twelve bot skins; ten unlock through achievements.
+- 29 rivals at three skill levels (Rookie, Scrapper, Boss). The difficulty setting changes the mix. 3-minute rounds or endless. Two maps: Scrapyard (open) and Pillar Works (sixteen pillars make lanes and ambushes). Sixteen bot skins; fourteen unlock through achievements.
+
+## Balance
+
+`scripts/sim.ts` plays full 3-minute rounds headless with 30 mixed bots. Average banked per bot in the latest run: Rookie about 450, Scrapper about 600, Boss about 740, on both maps (a few seeds each, so treat the gaps as rough).
 
 ## Run it locally
 

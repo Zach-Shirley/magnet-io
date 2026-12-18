@@ -28,6 +28,10 @@ export function think(w: World, b: Bot, dt: number) {
   let ax = dx * c - dy * n, ay = dx * n + dy * c;
   const bd = Math.hypot(b.x, b.y);
   if (bd > ARENA - 170) { const k = (bd - (ARENA - 170)) / 170; ax -= (b.x / bd) * k * 1.6; ay -= (b.y / bd) * k * 1.6; }
+  for (const o of w.obs) {
+    const ox = b.x - o.x, oy = b.y - o.y, od = Math.hypot(ox, oy), gap = od - o.r - b.r;
+    if (gap < 110 && od > 1) { const k = (1 - Math.max(0, gap) / 110) * 2.2; ax += (ox / od) * k; ay += (oy / od) * k; ax += (-oy / od) * k * 0.6; ay += (ox / od) * k * 0.6; }
+  }
   const l = Math.hypot(ax, ay) || 1;
   // close to the goal, ease off so they do not orbit it
   const m = Math.min(1, d / 60) * sk.aim;

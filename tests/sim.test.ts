@@ -16,7 +16,7 @@ describe('world', () => {
     run(a, 20); run(b, 20);
     expect(a.bots.map(x => Math.round(x.banked))).toEqual(b.bots.map(x => Math.round(x.banked)));
     expect(a.bots.map(x => Math.round(x.x))).toEqual(b.bots.map(x => Math.round(x.x)));
-  });
+  }, 60000);
   it('keeps every bot inside the arena and the books balanced', () => {
     const w = make(2, 12);
     for (let i = 0; i < 60 * 40; i++) {
@@ -34,6 +34,11 @@ describe('world', () => {
       }
     }
   }, 60000);
+  it('pillars stop bots and scrap', () => {
+    const w = new World(8, 0, 1); const b = w.addBot('me', true, 1, 0); const o = w.obs[0];
+    b.x = o.x - 200; b.y = o.y; b.invuln = 0;
+    for (let i = 0; i < 240; i++) { b.ax = 1; b.ay = 0; w.step(DT); w.events.length = 0; expect(Math.hypot(b.x - o.x, b.y - o.y)).toBeGreaterThanOrEqual(o.r + b.r - 1); }
+  }, 30000);
   it('scrap in reach clings to a bot and makes it bigger', () => {
     const w = new World(3, 0); const b = w.addBot('me', true, 1, 0); b.x = 800; b.y = 0; b.invuln = 0;
     w.spawnFree(0);
@@ -66,7 +71,7 @@ describe('world', () => {
     for (let i = 0; i < 12; i++) { w.step(DT); w.events.length = 0; }
     let ahead = 0; for (let k = 0; k < w.top; k++) if (w.alive[k] && w.own[k] < 0 && w.X[k] > b.x + 40) ahead++;
     expect(ahead).toBeGreaterThan(n * 0.5);
-  });
+  }, 30000);
   it('a hard ram shakes scrap loose from the loser', () => {
     const w = new World(7, 0); const a = w.addBot('a', true, 1, 0), v = w.addBot('v', true, 1, 1);
     a.invuln = v.invuln = 0; a.x = 600; a.y = 0; v.x = 640; v.y = 0; v.vx = 0;

@@ -71,26 +71,42 @@ export class Renderer {
     this.shake *= Math.pow(0.001, dt); if (this.shake < 0.3) this.shake = 0;
     const sx = this.shake ? (Math.random() - 0.5) * this.shake : 0, sy = this.shake ? (Math.random() - 0.5) * this.shake : 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#05070b'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#121520'; g.fillRect(0, 0, W, H);
     g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + sx), dpr * (H / 2 - cam.y * z + sy));
     const vw = W / z / 2 + 40, vh = H / z / 2 + 40;
     const x0 = cam.x - vw, x1 = cam.x + vw, y0 = cam.y - vh, y1 = cam.y + vh;
 
-    // floor
-    const fl = g.createRadialGradient(0, 0, 100, 0, 0, ARENA);
-    fl.addColorStop(0, '#1a1d27'); fl.addColorStop(0.7, '#121520'); fl.addColorStop(1, '#0b0d14');
-    g.beginPath(); g.arc(0, 0, ARENA, 0, 7); g.fillStyle = fl; g.fill();
-    g.save(); g.clip();
-    g.strokeStyle = 'rgba(160,190,230,0.055)'; g.lineWidth = 1.5 / z * 0.8 + 0.5; g.beginPath();
+    // floor: flat colours and thin lines only (gradients over a whole phone screen are slow to rasterise)
+    g.lineWidth = 1.5 / z * 0.8 + 0.5; g.strokeStyle = 'rgba(160,190,230,0.05)'; g.beginPath();
     const gs = 120;
     for (let x = Math.floor(x0 / gs) * gs; x <= x1; x += gs) { g.moveTo(x, y0); g.lineTo(x, y1); }
     for (let y = Math.floor(y0 / gs) * gs; y <= y1; y += gs) { g.moveTo(x0, y); g.lineTo(x1, y); }
-    g.stroke(); g.restore();
-    // wall: hazard stripes
-    g.lineWidth = 16; g.setLineDash([34, 34]); g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, ARENA + 8, 0, 7); g.stroke();
-    g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, ARENA + 8, 0, 7); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    g.stroke();
+    // darken everything outside the wall (also hides the grid there)
+    const cd = Math.hypot(cam.x, cam.y);
+    if (cd + Math.hypot(vw, vh) > ARENA) {
+      g.beginPath(); g.rect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100); g.arc(0, 0, ARENA, 0, Math.PI * 2, true);
+      g.fillStyle = '#05070b'; g.fill('evenodd');
+    }
+    // wall: hazard stripes, only the stretch that can be on screen
+    const diag = Math.hypot(vw, vh);
+    if (cd + diag > ARENA - 20) {
+      const a0 = Math.atan2(cam.y, cam.x), span = cd + diag > ARENA * 1.2 ? Math.PI : Math.min(Math.PI, Math.asin(Math.min(1, (diag + 40) / ARENA)) + 0.15);
+      g.lineWidth = 16; g.setLineDash([34, 34]);
+      g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, ARENA + 8, a0 - span, a0 + span); g.stroke();
+      g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, ARENA + 8, a0 - span, a0 + span); g.stroke();
+      g.setLineDash([]); g.lineDashOffset = 0;
+    }
 
     this.crusher(g, w, z, x0, x1, y0, y1);
+    for (const o of w.obs) {
+      if (o.x + o.r < x0 || o.x - o.r > x1 || o.y + o.r < y0 || o.y - o.r > y1) continue;
+      const og = g.createRadialGradient(o.x - o.r * 0.3, o.y - o.r * 0.3, o.r * 0.1, o.x, o.y, o.r);
+      og.addColorStop(0, '#8a94ab'); og.addColorStop(0.7, '#4d5568'); og.addColorStop(1, '#262b38');
+      g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fillStyle = og; g.fill();
+      g.lineWidth = 7; g.setLineDash([14, 14]); g.strokeStyle = '#d99a1c'; g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(o.x, o.y, o.r * 0.3, 0, 7); g.fillStyle = 'rgba(15,18,26,0.55)'; g.fill();
+    }
 
     // free scrap
     const free = sprite;
