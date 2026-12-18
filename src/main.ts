@@ -30,7 +30,7 @@ function newWorld(playing: boolean) {
   me.invuln = 2.5;
   world.fillArena();
   cam = { x: me.x, y: me.y, zoom: 0.6 };
-  demo = !playing; finalized = false; hintStage = 0;
+  demo = !playing; finalized = false; hintStage = 0; roundUnlocks = [];
   $('hud').hidden = !playing;
   banner('');
 }
@@ -113,11 +113,12 @@ function roundInfo(over: boolean): RoundInfo {
   world.rankBots();
   return { banked: s.banked, maxCarried: s.maxCarried, stolen: s.stolen, blastHits: s.blastHits, rammed: s.rammed, surgeBanked: s.surgeBanked, banks: s.banks, rank: me.rank, mode: profile.mode, diff: profile.diff, map: profile.map, secs: world.t, over };
 }
+let roundUnlocks: string[] = [];
 function checkAchs(info: RoundInfo): string[] {
   const got: string[] = [];
   for (const a of ACHS) {
     if (profile.unlocked.includes(a.id) || !a.test(profile.totals, info)) continue;
-    profile.unlocked.push(a.id); got.push(a.id);
+    profile.unlocked.push(a.id); got.push(a.id); roundUnlocks.push(a.id);
     toast(`${a.name}${a.skin !== null ? ` · new bot: ${SKINS[a.skin].name}` : ''}`);
   }
   if (got.length) { play('unlock'); saveProfile(profile); }
@@ -137,7 +138,8 @@ function finishRound(over: boolean): string[] {
   return fresh;
 }
 function showResults() {
-  const unlocked = finishRound(true);
+  finishRound(true);
+  const unlocked = roundUnlocks;
   const rk = world.rankBots();
   $('res-title').textContent = me.rank === 1 ? 'You won the yard!' : `You finished #${me.rank}`;
   const rows = rk.slice(0, 7);
