@@ -10,6 +10,22 @@ export const SKILLS: Record<number, Skill> = {
 };
 export const SKILL_NAMES = ['', 'Rookie', 'Scrapper', 'Boss'];
 
+// The Corral: the crusher sits inside a picket fence with eight gates. Route through the nearest one.
+const GATE_STEP = (Math.PI * 2) / 8, GR = 380;
+function gate(bx: number, by: number, tx: number, ty: number): [number, number] {
+  const bd = Math.hypot(bx, by), td = Math.hypot(tx, ty);
+  const sameSide = (bd < GR) === (td < GR);
+  if (sameSide && Math.abs(bd - GR) > 70) return [tx, ty];
+  const ga = (Math.round(Math.atan2(by, bx) / GATE_STEP - 0.5) + 0.5) * GATE_STEP;
+  const ca = Math.cos(ga), sa = Math.sin(ga);
+  const cross = Math.abs(bx * -sa + by * ca);   // distance off the gate's centre line
+  if (sameSide) return [tx, ty];
+  const going = td < GR ? -1 : 1;              // inward or outward
+  if (Math.abs(bd - GR) < 75 && cross < 70) { const r = GR + going * 170; return [ca * r, sa * r]; }
+  const r = bd > GR ? GR + 65 : GR - 85;
+  return [ca * r, sa * r];
+}
+
 const MODE_COLLECT = 0, MODE_BANK = 1, MODE_HUNT = 2, MODE_FLEE = 3;
 
 export function think(w: World, b: Bot, dt: number) {
@@ -21,7 +37,9 @@ export function think(w: World, b: Bot, dt: number) {
     plan(w, b, sk); b.stats.mode[s.mode]++;
   }
   // steer at the target, with wobble, away from the wall
-  let dx = s.tx - b.x, dy = s.ty - b.y;
+  let gx = s.tx, gy = s.ty;
+  if (w.map === 2) { const q = gate(b.x, b.y, gx, gy); gx = q[0]; gy = q[1]; }
+  let dx = gx - b.x, dy = gy - b.y;
   const d = Math.hypot(dx, dy) || 1;
   dx /= d; dy /= d;
   const c = Math.cos(s.noise), n = Math.sin(s.noise);

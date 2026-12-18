@@ -48,10 +48,16 @@ export interface Bot {
 
 export type Phase = 'calm' | 'warn' | 'feed';
 export interface Obstacle { x: number; y: number; r: number }
-export const MAPS = ['Scrapyard', 'Pillar Works'];
+export const MAPS = ['Scrapyard', 'Pillar Works', 'The Corral'];
 export function mapObstacles(map: number): Obstacle[] {
-  if (map !== 1) return [];
   const o: Obstacle[] = [];
+  if (map === 2) {
+    // eight posts round the crusher: banking means finding a gate
+    for (let k = 0; k < 8; k++) { const a = (Math.PI * 2 * k) / 8; o.push({ x: Math.cos(a) * 380, y: Math.sin(a) * 380, r: 28 }); }
+    for (let k = 0; k < 8; k++) { const a = (Math.PI * 2 * k) / 8 + 0.39; o.push({ x: Math.cos(a) * 900, y: Math.sin(a) * 900, r: 50 }); }
+    return o;
+  }
+  if (map !== 1) return o;
   for (let k = 0; k < 6; k++) { const a = (Math.PI * 2 * k) / 6 + 0.26; o.push({ x: Math.cos(a) * 520, y: Math.sin(a) * 520, r: 62 }); }
   for (let k = 0; k < 10; k++) { const a = (Math.PI * 2 * k) / 10; o.push({ x: Math.cos(a) * 1010, y: Math.sin(a) * 1010, r: 56 }); }
   return o;

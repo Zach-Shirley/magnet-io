@@ -161,7 +161,7 @@ $('resume').onclick = () => { play('click'); togglePause(); };
 
 // ───────────── menu
 const bestKey = () => `${profile.mode}-${profile.diff}${profile.map ? '-m' + profile.map : ''}`;
-const bestLabel = (k: string) => { const [m, d, mp] = k.split('-'); return `${m === 'timed' ? '3-min' : m === 'collapse' ? 'collapse' : 'endless'} ${['', 'easy', 'normal', 'hard'][Number(d)]}${mp ? ' pillars' : ''}`; };
+const bestLabel = (k: string) => { const [m, d, mp] = k.split('-'); return `${m === 'timed' ? '3-min' : m === 'collapse' ? 'collapse' : 'endless'} ${['', 'easy', 'normal', 'hard'][Number(d)]}${mp === 'm1' ? ' pillars' : mp === 'm2' ? ' corral' : ''}`; };
 function renderMenu() {
   for (const b of document.querySelectorAll<HTMLElement>('#seg-diff button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.diff));
   for (const b of document.querySelectorAll<HTMLElement>('#seg-map button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.map));

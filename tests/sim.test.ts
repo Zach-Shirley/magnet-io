@@ -105,4 +105,12 @@ describe('world', () => {
     for (const b of w.bots) expect(Math.hypot(b.x, b.y)).toBeLessThanOrEqual(720);
     for (let k = 0; k < w.top; k++) if (w.alive[k]) expect(Math.hypot(w.X[k], w.Y[k])).toBeLessThanOrEqual(720);
   }, 60000);
+  it('the Corral keeps bots and scrap out of its posts and still lets them bank', () => {
+    const w = new World(21, 90, 2); w.think = think;
+    for (let i = 0; i < 12; i++) w.addBot('b' + i, false, 3, i);
+    w.fillArena();
+    while (!w.over) { w.step(DT); w.events.length = 0; }
+    for (const b of w.bots) for (const o of w.obs) expect(Math.hypot(b.x - o.x, b.y - o.y)).toBeGreaterThan(o.r - 1);
+    expect(w.bots.filter(b => b.banked > 30).length).toBeGreaterThan(8);
+  }, 60000);
 });

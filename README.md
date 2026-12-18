@@ -13,7 +13,7 @@ A little magnet bot in a scrapyard arena. Scrap clings to you in a dangling clus
 - **Blast:** the ⚡ button, a click or Space. Your cluster flies out in a cone; rivals it hits lose scrap. About 6 seconds to recharge.
 - **Bank:** drive into the crusher. Banked points are permanent; bigger hauls pay a bonus.
 - **Feeding (the twist):** every 43 seconds the crusher goes hungry, warns for 4 seconds, then drags everything within range toward it for 7 seconds while banks pay double. Greedy clusters get pulled into a crowd.
-- 29 rivals at three skill levels (Rookie, Scrapper, Boss). The difficulty setting changes the mix. 3-minute rounds, endless, or Collapse (a 3-minute round where the wall closes from radius 1500 to 720 over the last 75 seconds, banks pay x1.5 while it closes). Two maps: Scrapyard (open) and Pillar Works (sixteen pillars make lanes and ambushes). Sixteen bot skins; fourteen unlock through achievements.
+- 29 rivals at three skill levels (Rookie, Scrapper, Boss). The difficulty setting changes the mix. 3-minute rounds, endless, or Collapse (a 3-minute round where the wall closes from radius 1500 to 720 over the last 75 seconds, banks pay x1.5 while it closes). Three maps: Scrapyard (open), Pillar Works (sixteen pillars make lanes and ambushes) and The Corral (eight posts ring the crusher, so banking means finding a gate; bots route through the nearest one). Sixteen bot skins; fourteen unlock through achievements.
 
 ## Balance
 
@@ -36,3 +36,5 @@ Vite + TypeScript, Canvas 2D, no runtime dependencies. The simulation (`src/sim.
 All rights reserved; source is public to read.
 
 Collapse mode inflates scores (about 490 / 760 / 900 for Rookie / Scrapper / Boss in 4 seeds). Loose scrap thins from 420 to 220 pieces as the wall closes, which keeps the late squeeze cheap to draw. Best scores are kept per mode.
+
+The Corral, 5 seeds, 30 bots: Rookie about 335, Scrapper about 540, Boss about 680 (Collapse, 4 seeds: about 480 / 740 / 825). A first version with twelve narrower gaps jammed the bots (Boss and Scrapper banked less than Rookie, 64k rams per round), so it has eight wide gates.
