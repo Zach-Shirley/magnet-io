@@ -3,7 +3,7 @@ import { World, DT } from '../src/sim';
 import { think, SKILL_NAMES } from '../src/ai';
 
 export function round(seed: number, mix: number[], secs = 180, map = Number(process.env.MAP || 0)) {
-  const w = new World(seed, secs, map);
+  const w = new World(seed, secs, map, !!process.env.COLL);
   w.think = think;
   mix.forEach((sk, i) => w.addBot(`b${i}`, false, sk, i % 12));
   w.fillArena();

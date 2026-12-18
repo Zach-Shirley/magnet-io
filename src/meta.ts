@@ -33,11 +33,11 @@ export const ACHS: Ach[] = [
   { id: 'blast', name: 'Shotgun', desc: 'Hit rivals with 5 blast pieces in total.', skin: 8, test: (t, r) => t.blastHits + r.blastHits >= 5 },
   { id: 'wreck', name: 'Wrecker', desc: 'Knock 40 pieces off rivals in total.', skin: 7, test: (t, r) => t.rammed + r.rammed >= 40 },
   { id: 'surge', name: 'Feeding time', desc: 'Bank 60 while the crusher is feeding.', skin: 9, test: (t, r) => r.surgeBanked >= 60 },
-  { id: 'win', name: 'Top of the yard', desc: 'Finish a timed round in first place.', skin: 10, test: (_, r) => r.over && r.mode === 'timed' && r.rank === 1 },
-  { id: 'winhard', name: 'Overlord', desc: 'Win a timed round on Hard.', skin: 11, test: (_, r) => r.over && r.mode === 'timed' && r.rank === 1 && r.diff === 3 },
+  { id: 'win', name: 'Top of the yard', desc: 'Finish a timed round in first place.', skin: 10, test: (_, r) => r.over && r.mode !== 'endless' && r.rank === 1 },
+  { id: 'winhard', name: 'Overlord', desc: 'Win a timed round on Hard.', skin: 11, test: (_, r) => r.over && r.mode !== 'endless' && r.rank === 1 && r.diff === 3 },
   { id: 'pillar', name: 'Pillar dancer', desc: 'Bank 150 in one round on Pillar Works.', skin: 12, test: (_, r) => r.map === 1 && r.banked >= 150 },
   { id: 'blast20', name: 'Scattergun', desc: 'Hit rivals with 20 blast pieces in total.', skin: 13, test: (t, r) => t.blastHits + r.blastHits >= 20 },
-  { id: 'wins3', name: 'Regular champion', desc: 'Win 3 timed rounds.', skin: 14, test: (t, r) => t.wins + (r.over && r.mode === 'timed' && r.rank === 1 ? 1 : 0) >= 3 },
+  { id: 'wins3', name: 'Regular champion', desc: 'Win 3 timed rounds.', skin: 14, test: (t, r) => t.wins + (r.over && r.mode !== 'endless' && r.rank === 1 ? 1 : 0) >= 3 },
   { id: 'endless10', name: 'Long haul', desc: 'Last ten minutes in an endless round.', skin: 15, test: (_, r) => r.mode === 'endless' && r.secs >= 600 },
   { id: 'endless', name: 'Marathon', desc: 'Last five minutes in an endless round.', skin: null, test: (_, r) => r.mode === 'endless' && r.secs >= 300 },
   { id: 'life', name: 'Veteran', desc: 'Bank 1000 in total.', skin: null, test: (t, r) => t.banked + r.banked >= 1000 },
@@ -46,7 +46,7 @@ export const ACHS: Ach[] = [
 
 export interface Profile {
   v: 1; skin: number; unlocked: string[]; totals: Totals; best: Record<string, number>;
-  diff: number; map: number; mode: 'timed' | 'endless'; seenHelp: boolean;
+  diff: number; map: number; mode: 'timed' | 'endless' | 'collapse'; seenHelp: boolean;
 }
 const KEY = 'magnet-io.profile';
 const fresh = (): Profile => ({

@@ -1,4 +1,4 @@
-import { World, ARENA, CRUSH_R, MOUTH_R, TIERS, SURGE, BLAST_CD, type Bot, type Ev } from './sim';
+import { World, CRUSH_R, MOUTH_R, TIERS, SURGE, BLAST_CD, type Bot, type Ev } from './sim';
 import { SKINS } from './meta';
 
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; col: string; size: number; ring: boolean }
@@ -84,17 +84,18 @@ export class Renderer {
     g.stroke();
     // darken everything outside the wall (also hides the grid there)
     const cd = Math.hypot(cam.x, cam.y);
-    if (cd + Math.hypot(vw, vh) > ARENA) {
-      g.beginPath(); g.rect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100); g.arc(0, 0, ARENA, 0, Math.PI * 2, true);
+    const RAD = w.wallR;
+    if (cd + Math.hypot(vw, vh) > RAD) {
+      g.beginPath(); g.rect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100); g.arc(0, 0, RAD, 0, Math.PI * 2, true);
       g.fillStyle = '#05070b'; g.fill('evenodd');
     }
     // wall: hazard stripes, only the stretch that can be on screen
     const diag = Math.hypot(vw, vh);
-    if (cd + diag > ARENA - 20) {
-      const a0 = Math.atan2(cam.y, cam.x), span = cd + diag > ARENA * 1.2 ? Math.PI : Math.min(Math.PI, Math.asin(Math.min(1, (diag + 40) / ARENA)) + 0.15);
+    if (cd + diag > RAD - 20) {
+      const a0 = Math.atan2(cam.y, cam.x), span = cd + diag > RAD * 1.2 ? Math.PI : Math.min(Math.PI, Math.asin(Math.min(1, (diag + 40) / RAD)) + 0.15);
       g.lineWidth = 16; g.setLineDash([34, 34]);
-      g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, ARENA + 8, a0 - span, a0 + span); g.stroke();
-      g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, ARENA + 8, a0 - span, a0 + span); g.stroke();
+      g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, RAD + 8, a0 - span, a0 + span); g.stroke();
+      g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, RAD + 8, a0 - span, a0 + span); g.stroke();
       g.setLineDash([]); g.lineDashOffset = 0;
     }
 

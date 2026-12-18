@@ -1,4 +1,5 @@
 // Magnet.io simulation: pure logic, no DOM. A fixed step of 1/60 s.
+export const COLLAPSE_R = 720;
 export const ARENA = 1500;          // arena radius
 export const CRUSH_R = 95;          // crusher body radius
 export const MOUTH_R = 78;          // scrap inside this is eaten
@@ -72,6 +73,7 @@ export class World {
   events: Ev[] = [];
   think: ((w: World, b: Bot, dt: number) => void) | null = null;
   freeTarget = 420;
+  wallR = ARENA;
   piles: { x: number; y: number }[] = [];
   static prof: Record<string, number> | null = null;
   private lbT = 0;
@@ -85,14 +87,14 @@ export class World {
   private hasOwned = new Uint8Array(this.gw * this.gw);
 
   obs: Obstacle[] = [];
-  constructor(seed: number, duration: number, public map = 0) {
+  constructor(seed: number, duration: number, public map = 0, public collapse = false) {
     this.rng = mulberry(seed); this.obs = mapObstacles(map);
     this.duration = duration;
     for (let i = 0; i < 6; i++) this.piles.push(this.randPoint(ARENA - 200, 260));
   }
 
   get timeLeft() { return this.duration > 0 ? Math.max(0, this.duration - this.t) : Infinity; }
-  get mult() { return this.phase === 'feed' ? 2 : 1; }
+  get mult() { return this.phase === 'feed' ? 2 : this.wallR < ARENA - 1 ? 1.5 : 1; }
 
   // ───────────── setup
   addBot(name: string, human: boolean, skill: number, skin: number): Bot {
@@ -136,7 +138,7 @@ export class World {
       let p: { x: number; y: number };
       if (this.rng() < 0.6) { const c = this.piles[Math.floor(this.rng() * this.piles.length)]; p = { x: c.x + (this.rng() - 0.5) * 340, y: c.y + (this.rng() - 0.5) * 340 }; }
       else p = this.randPoint(ARENA - 40, 160);
-      if (hyp(p.x, p.y) > ARENA - 30 || hyp(p.x, p.y) < CRUSH_R + 70) continue;
+      if (hyp(p.x, p.y) > this.wallR - 30 || hyp(p.x, p.y) < CRUSH_R + 70) continue;
       this.newPiece(p.x, p.y, this.rollTier());
     }
   }
@@ -238,6 +240,7 @@ export class World {
     this.contacts(); lap('contacts');
     this.botCollisions(); lap('botcol');
     this.crusher(dt); lap('crusher');
+    if (this.collapse && this.duration > 0) { const p = Math.min(1, Math.max(0, (75 - (this.duration - this.t)) / 60)); this.wallR = ARENA - (ARENA - COLLAPSE_R) * p; }
     // refill the yard
     if (this.freeCount < this.freeTarget) this.spawnFree(Math.min(10, this.freeTarget - this.freeCount));
     if ((this.lbT -= dt) <= 0) { this.lbT = 0.25; this.rankBots(); }
@@ -286,7 +289,7 @@ export class World {
       const dx = b.x - o.x, dy = b.y - o.y, dd = hyp(dx, dy), min = o.r + b.r;
       if (dd < min && dd > 0.01) { const nx = dx / dd, ny = dy / dd; b.x = o.x + nx * min; b.y = o.y + ny * min; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; } }
     }
-    const d = hyp(b.x, b.y), lim = ARENA - b.r - 6;
+    const d = hyp(b.x, b.y), lim = this.wallR - b.r - 6;
     if (d > lim) { const nx = b.x / d, ny = b.y / d; b.x = nx * lim; b.y = ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; } }
   }
 
@@ -390,7 +393,7 @@ export class World {
         }
       }
       const d = hyp(this.X[i], this.Y[i]);
-      if (d > ARENA - 8) { const k = (ARENA - 8) / d; this.X[i] *= k; this.Y[i] *= k; }
+      if (d > this.wallR - 8) { const k = (this.wallR - 8) / d; this.X[i] *= k; this.Y[i] *= k; }
       for (const o of this.obs) {
         const dx = this.X[i] - o.x, dy = this.Y[i] - o.y;
         if (dx > o.r + 20 || dx < -o.r - 20 || dy > o.r + 20 || dy < -o.r - 20) continue;

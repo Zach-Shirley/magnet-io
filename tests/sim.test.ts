@@ -96,4 +96,13 @@ describe('world', () => {
     expect(tot[2]).toBeGreaterThan(tot[1] * 1.3);
     expect(tot[3]).toBeGreaterThan(tot[2] * 0.95);
   }, 240000);
+  it('collapse mode closes the wall and keeps everything inside it', () => {
+    const w = new World(5, 180, 0, true); w.think = think;
+    for (let i = 0; i < 12; i++) w.addBot('b' + i, false, (i % 3) + 1, i);
+    w.fillArena();
+    while (w.t < 170) { w.step(DT); w.events.length = 0; }
+    expect(w.wallR).toBeCloseTo(720, 0);
+    for (const b of w.bots) expect(Math.hypot(b.x, b.y)).toBeLessThanOrEqual(720);
+    for (let k = 0; k < w.top; k++) if (w.alive[k]) expect(Math.hypot(w.X[k], w.Y[k])).toBeLessThanOrEqual(720);
+  }, 60000);
 });

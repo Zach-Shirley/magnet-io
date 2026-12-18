@@ -20,8 +20,8 @@ let seed = (Date.now() & 0xffff) + 1;
 
 function newWorld(playing: boolean) {
   seed++;
-  const timed = profile.mode === 'timed';
-  world = new World(seed * 7919, playing && timed ? ROUND : 0, profile.map);
+  const timed = profile.mode !== 'endless';
+  world = new World(seed * 7919, playing && timed ? ROUND : 0, profile.map, profile.mode === 'collapse');
   world.think = think;
   const mix = MIX[profile.diff] ?? MIX[2];
   me = world.addBot(playing ? 'You' : NAMES[0], playing, 2, playing ? profile.skin : 0);
@@ -158,7 +158,7 @@ $('resume').onclick = () => { play('click'); togglePause(); };
 
 // ───────────── menu
 const bestKey = () => `${profile.mode}-${profile.diff}${profile.map ? '-m' + profile.map : ''}`;
-const bestLabel = (k: string) => { const [m, d, mp] = k.split('-'); return `${m === 'timed' ? '3-min' : 'endless'} ${['', 'easy', 'normal', 'hard'][Number(d)]}${mp ? ' pillars' : ''}`; };
+const bestLabel = (k: string) => { const [m, d, mp] = k.split('-'); return `${m === 'timed' ? '3-min' : m === 'collapse' ? 'collapse' : 'endless'} ${['', 'easy', 'normal', 'hard'][Number(d)]}${mp ? ' pillars' : ''}`; };
 function renderMenu() {
   for (const b of document.querySelectorAll<HTMLElement>('#seg-diff button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.diff));
   for (const b of document.querySelectorAll<HTMLElement>('#seg-map button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === profile.map));
@@ -172,7 +172,7 @@ function renderMenu() {
 }
 $('seg-diff').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.diff = Number(b.dataset.v); saveProfile(profile); play('click'); renderMenu(); } });
 $('seg-map').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.map = Number(b.dataset.v); saveProfile(profile); play('click'); renderMenu(); newWorld(false); } });
-$('seg-mode').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.mode = b.dataset.v as 'timed' | 'endless'; saveProfile(profile); play('click'); renderMenu(); } });
+$('seg-mode').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) { profile.mode = b.dataset.v as 'timed' | 'endless' | 'collapse'; saveProfile(profile); play('click'); renderMenu(); } });
 $('skins').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
   const id = Number(b.dataset.i);
@@ -231,6 +231,7 @@ function updateHud(dt: number) {
   }
   // surge banner
   if (world.phase === 'warn') banner(`CRUSHER HUNGRY · ${Math.ceil(SURGE.warn - world.phaseT)}`);
+  else if (world.collapse && world.duration > 0 && world.wallR < 1499 && world.wallR > 722) banner(`WALLS CLOSING · x1.5`);
   else if (world.phase === 'feed') banner(`FEEDING · BANKS x2 · ${Math.ceil(SURGE.feed - world.phaseT)}`);
   else if (bannerT && performance.now() > bannerT) banner('');
   else if (!bannerT && $('banner').classList.contains('on')) banner('');
