@@ -263,6 +263,20 @@ export class Renderer {
       g.font = '800 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.55)';
       g.fillText('CRUSHER', px - Math.cos(a) * 26, py - Math.sin(a) * 26 + 4);
     }
+    // gold nuts off screen: a small amber pointer at the screen edge toward the nearest one
+    if (me && hud) {
+      let gi = -1, gd = 1e9;
+      for (let i = 0; i < w.top; i++) if (w.alive[i] && w.own[i] < 0 && w.tier[i] === 3) { const dd = (w.X[i] - me.x) ** 2 + (w.Y[i] - me.y) ** 2; if (dd < gd) { gd = dd; gi = i; } }
+      if (gi >= 0) {
+        const sx = (w.X[gi] - cam.x) * cam.zoom + W / 2, sy = (w.Y[gi] - cam.y) * cam.zoom + H / 2;
+        if (sx < 10 || sx > W - 10 || sy < 70 || sy > H - 10) {
+          const a = Math.atan2(sy - H / 2, sx - W / 2), k = Math.min((W / 2 - 22) / (Math.abs(Math.cos(a)) || 1e-6), (H / 2 - 60) / (Math.abs(Math.sin(a)) || 1e-6));
+          const px = W / 2 + Math.cos(a) * k, py = H / 2 + Math.sin(a) * k;
+          g.save(); g.translate(px, py); g.rotate(a); g.globalAlpha = 0.5 + 0.35 * Math.sin(performance.now() / 260);
+          g.fillStyle = '#ffd65a'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-7, -8); g.lineTo(-3, 0); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore();
+        }
+      }
+    }
     // Collapse: a tiny map so the closing wall is visible even when it is off screen
     if (me && w.wallR < ARENA - 1) {
       const mx = 50, my = H - 58, k = 34 / ARENA, pulse = w.wallR > 725 ? 0.7 + 0.3 * Math.sin(performance.now() / 160) : 1;
