@@ -273,12 +273,30 @@ function handleEvents() {
 // ───────────── loop
 let acc = 0, last = performance.now(), achT = 0, slow = 0, low = false, dprScale = 1;
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 1.5) * dprScale;
+  const dpr = Math.min(devicePixelRatio || 1, innerWidth > 1400 ? 1.25 : 1.5) * dprScale;
   R.resize(innerWidth, innerHeight, dpr);
 }
 addEventListener('resize', resize);
+// the loop: no drawing while the tab is hidden or the canvas context is lost, and at most ~72 draws a second
+let raf = 0, gfxLost = false;
+function schedule() { if (!raf && !document.hidden && !gfxLost) raf = requestAnimationFrame(frame); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); schedule(); } });
+canvas.addEventListener('contextlost', e => {
+  e.preventDefault(); gfxLost = true;
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  if (!demo && !paused) togglePause();
+  $('gfx').hidden = false;
+});
+canvas.addEventListener('contextrestored', () => {
+  R.reset(); R.ctx = canvas.getContext('2d', { alpha: false })!; resize();
+  gfxLost = false; last = performance.now(); schedule();
+});
+$('gfx').addEventListener('pointerdown', () => { if (!gfxLost) $('gfx').hidden = true; });
 function frame(now: number) {
-  requestAnimationFrame(frame);
+  raf = 0;
+  if (document.hidden || gfxLost) return;
+  schedule();
+  if (now - last < 12.5) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!paused) {
     acc += dt;
@@ -309,6 +327,6 @@ syncSound();
 renderMenu();
 newWorld(false);
 resize();
-requestAnimationFrame(frame);
+schedule();
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 (window as unknown as Record<string, unknown>).__mag = { R, cam: () => cam, get world() { return world; }, get me() { return me; }, get demo() { return demo; }, get paused() { return paused; }, profile, SKILL_NAMES };

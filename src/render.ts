@@ -6,6 +6,56 @@ export interface Cam { x: number; y: number; zoom: number }
 export interface Hud { stickX: number; stickY: number; stickBase: { x: number; y: number } | null; stickAt: { x: number; y: number } | null }
 
 const sprites = new Map<string, HTMLCanvasElement>();
+/** Drop every cached sprite (after a lost canvas context). */
+export function clearSprites() { sprites.clear(); }
+function cached(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  let c = sprites.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h);
+  draw(c.getContext('2d')!);
+  sprites.set(key, c);
+  return c;
+}
+const SS = 1.5; // sprite supersampling
+function obstacleSprite(r: number) {
+  const half = r + 8;
+  return cached('o' + r, half * 2 * SS, half * 2 * SS, g => {
+    g.translate(half * SS, half * SS); g.scale(SS, SS);
+    const og = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    og.addColorStop(0, '#8a94ab'); og.addColorStop(0.7, '#4d5568'); og.addColorStop(1, '#262b38');
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = og; g.fill();
+    g.lineWidth = 7; g.setLineDash([14, 14]); g.strokeStyle = '#d99a1c'; g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(0, 0, r * 0.3, 0, 7); g.fillStyle = 'rgba(15,18,26,0.55)'; g.fill();
+  });
+}
+function crusherSprite(state: number) {
+  const half = CRUSH_R + 6, feed = state === 2;
+  return cached('crush' + state, half * 2 * SS, half * 2 * SS, g => {
+    g.translate(half * SS, half * SS); g.scale(SS, SS);
+    const body = g.createRadialGradient(0, 0, 10, 0, 0, CRUSH_R);
+    body.addColorStop(0, '#05060a'); body.addColorStop(0.82, '#0c0e15'); body.addColorStop(1, feed ? '#ff7a4d' : '#3c4358');
+    g.fillStyle = body; g.beginPath(); g.arc(0, 0, CRUSH_R, 0, 7); g.fill();
+    g.lineWidth = 5; g.strokeStyle = feed ? '#ffb27a' : state === 1 ? '#ff8a5c' : '#6b748b'; g.beginPath(); g.arc(0, 0, MOUTH_R, 0, 7); g.stroke();
+  });
+}
+function feedGlowSprite() {
+  return cached('feedglow', 256, 256, g => {
+    const g2 = g.createRadialGradient(128, 128, 128 * (CRUSH_R / 760), 128, 128, 128);
+    g2.addColorStop(0, 'rgba(255,90,60,0.28)'); g2.addColorStop(1, 'rgba(255,90,60,0)');
+    g.fillStyle = g2; g.fillRect(0, 0, 256, 256);
+  });
+}
+function coreSprite(skin: number, rb: number) {
+  const sk = SKINS[skin], half = rb + 9;
+  return cached('c' + skin + ':' + rb, half * 2 * SS, half * 2 * SS, g => {
+    g.translate(half * SS, half * SS); g.scale(SS, SS);
+    g.beginPath(); g.arc(0, 0, rb + 7, 0, 7); g.fillStyle = sk.glow; g.globalAlpha = 0.16; g.fill(); g.globalAlpha = 1;
+    const gr = g.createRadialGradient(-rb * 0.3, -rb * 0.35, rb * 0.1, 0, 0, rb);
+    gr.addColorStop(0, sk.b); gr.addColorStop(0.55, sk.a); gr.addColorStop(1, '#10131c');
+    g.beginPath(); g.arc(0, 0, rb, 0, 7); g.fillStyle = gr; g.fill();
+    g.lineWidth = 2.4; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.stroke();
+  });
+}
 function sprite(tier: number, skin: number): HTMLCanvasElement {
   const key = tier + ':' + skin;
   let c = sprites.get(key);
@@ -36,6 +86,17 @@ export class Renderer {
   frameMs = 16;
   constructor(public canvas: HTMLCanvasElement) { this.ctx = canvas.getContext('2d', { alpha: false })!; }
 
+  private vig: HTMLCanvasElement | null = null; private vigKey = '';
+  private vignette(W: number, H: number) {
+    const key = W + 'x' + H;
+    if (this.vig && this.vigKey === key) return this.vig;
+    const k = 0.25, c = document.createElement('canvas'); c.width = Math.max(2, Math.round(W * k)); c.height = Math.max(2, Math.round(H * k));
+    const g = c.getContext('2d')!, w = c.width, h = c.height;
+    const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    v.addColorStop(0, 'rgba(255,70,40,0)'); v.addColorStop(1, 'rgba(255,70,40,0.22)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+    this.vig = c; this.vigKey = key; return c;
+  }
+  reset() { clearSprites(); this.vig = null; this.vigKey = ''; }
   resize(cssW: number, cssH: number, dpr: number) {
     this.dpr = dpr; this.w = cssW; this.h = cssH;
     this.canvas.width = Math.round(cssW * dpr); this.canvas.height = Math.round(cssH * dpr);
@@ -94,25 +155,25 @@ export class Renderer {
     const diag = Math.hypot(vw, vh);
     if (cd + diag > RAD - 20) {
       const a0 = Math.atan2(cam.y, cam.x), span = cd + diag > RAD * 1.2 ? Math.PI : Math.min(Math.PI, Math.asin(Math.min(1, (diag + 40) / RAD)) + 0.15);
-      g.lineWidth = 16; g.setLineDash([34, 34]);
-      g.strokeStyle = '#d99a1c'; g.beginPath(); g.arc(0, 0, RAD + 8, a0 - span, a0 + span); g.stroke();
-      g.strokeStyle = '#14161d'; g.lineDashOffset = 34; g.beginPath(); g.arc(0, 0, RAD + 8, a0 - span, a0 + span); g.stroke();
-      g.setLineDash([]); g.lineDashOffset = 0;
+      // hazard stripes as short solid arcs (no dashed strokes)
+      const da = 34 / (RAD + 8), i0 = Math.floor((a0 - span) / da / 2) * 2, i1 = Math.ceil((a0 + span) / da), rr = RAD + 8;
+      g.lineWidth = 16;
+      for (let pass = 0; pass < 2; pass++) {
+        g.strokeStyle = pass ? '#14161d' : '#d99a1c'; g.beginPath();
+        for (let i = i0 + pass; i < i1; i += 2) { g.moveTo(Math.cos(i * da) * rr, Math.sin(i * da) * rr); g.arc(0, 0, rr, i * da, (i + 1) * da); }
+        g.stroke();
+      }
     }
 
     this.crusher(g, w, z, x0, x1, y0, y1);
     for (const o of w.obs) {
       if (o.x + o.r < x0 || o.x - o.r > x1 || o.y + o.r < y0 || o.y - o.r > y1) continue;
-      const og = g.createRadialGradient(o.x - o.r * 0.3, o.y - o.r * 0.3, o.r * 0.1, o.x, o.y, o.r);
-      og.addColorStop(0, '#8a94ab'); og.addColorStop(0.7, '#4d5568'); og.addColorStop(1, '#262b38');
-      g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fillStyle = og; g.fill();
-      g.lineWidth = 7; g.setLineDash([14, 14]); g.strokeStyle = '#d99a1c'; g.stroke(); g.setLineDash([]);
-      g.beginPath(); g.arc(o.x, o.y, o.r * 0.3, 0, 7); g.fillStyle = 'rgba(15,18,26,0.55)'; g.fill();
+      const half = o.r + 8; g.drawImage(obstacleSprite(o.r), o.x - half, o.y - half, half * 2, half * 2);
     }
 
     // The Corral: mark the gates in the fence
     if (w.map === 2 && !(x1 < -460 || x0 > 460 || y1 < -460 || y0 > 460)) {
-      g.beginPath(); g.arc(0, 0, 380, 0, 7); g.strokeStyle = 'rgba(255,176,46,0.22)'; g.lineWidth = 4; g.setLineDash([10, 14]); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(0, 0, 380, 0, 7); g.strokeStyle = 'rgba(255,176,46,0.14)'; g.lineWidth = 3; g.stroke();
       g.fillStyle = 'rgba(255,176,46,0.75)';
       for (let k = 0; k < 8; k++) {
         const a = ((k + 0.5) * Math.PI * 2) / 8;
@@ -167,9 +228,7 @@ export class Renderer {
     if (x1 < -900 || x0 > 900 || y1 < -900 || y0 > 900) return;
     const feed = w.phase === 'feed', warn = w.phase === 'warn', t = performance.now() / 1000;
     if (feed) {
-      const g2 = g.createRadialGradient(0, 0, CRUSH_R, 0, 0, 760);
-      g2.addColorStop(0, 'rgba(255,90,60,0.28)'); g2.addColorStop(1, 'rgba(255,90,60,0)');
-      g.fillStyle = g2; g.beginPath(); g.arc(0, 0, 760, 0, 7); g.fill();
+      g.drawImage(feedGlowSprite(), -760, -760, 1520, 1520);
       g.strokeStyle = 'rgba(255,140,90,0.35)'; g.lineWidth = 3;
       for (let k = 0; k < 4; k++) { const rr = 760 * (((t * 0.6 + k / 4) % 1)); g.beginPath(); g.arc(0, 0, 760 - rr, 0, 7); g.globalAlpha = 1 - (760 - rr) / 760 * 0.2; g.stroke(); }
       g.globalAlpha = 1;
@@ -187,25 +246,18 @@ export class Renderer {
       g.restore();
     }
     g.restore();
-    const body = g.createRadialGradient(0, 0, 10, 0, 0, CRUSH_R);
-    body.addColorStop(0, '#05060a'); body.addColorStop(0.82, '#0c0e15'); body.addColorStop(1, feed ? '#ff7a4d' : '#3c4358');
-    g.fillStyle = body; g.beginPath(); g.arc(0, 0, CRUSH_R, 0, 7); g.fill();
-    g.lineWidth = 5; g.strokeStyle = feed ? '#ffb27a' : warn ? '#ff8a5c' : '#6b748b'; g.beginPath(); g.arc(0, 0, MOUTH_R, 0, 7); g.stroke();
+    const half = CRUSH_R + 6; g.drawImage(crusherSprite(feed ? 2 : warn ? 1 : 0), -half, -half, half * 2, half * 2);
     g.fillStyle = feed ? '#ffd9b3' : '#9aa4bd'; g.font = '800 15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(feed ? 'x2' : 'BANK', 0, 0);
   }
 
   private core(g: CanvasRenderingContext2D, b: Bot, mine: boolean, w: World, z: number, low: boolean) {
     const sk = SKINS[b.skin], r = b.r;
-    if (b.invuln > 0 && Math.floor(b.invuln * 8) % 2) g.globalAlpha = 0.5;
-    if (!low) {
-      g.beginPath(); g.arc(b.x, b.y, r + 7, 0, 7); g.fillStyle = sk.glow; g.globalAlpha *= 0.16; g.fill(); g.globalAlpha = b.invuln > 0 && Math.floor(b.invuln * 8) % 2 ? 0.5 : 1;
-    }
-    if (mine) { g.beginPath(); g.arc(b.x, b.y, 55 + r * 2.8, 0, 7); g.strokeStyle = sk.glow; g.globalAlpha *= 0.14; g.lineWidth = 2; g.setLineDash([6, 8]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-    const gr = g.createRadialGradient(b.x - r * 0.3, b.y - r * 0.35, r * 0.1, b.x, b.y, r);
-    gr.addColorStop(0, sk.b); gr.addColorStop(0.55, sk.a); gr.addColorStop(1, '#10131c');
-    g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fillStyle = gr; g.fill();
-    g.lineWidth = 2.4; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.stroke();
+    const flick = b.invuln > 0 && Math.floor(b.invuln * 8) % 2;
+    if (flick) g.globalAlpha = 0.5;
+    if (mine) { g.beginPath(); g.arc(b.x, b.y, 55 + r * 2.8, 0, 7); g.strokeStyle = sk.glow; g.globalAlpha = flick ? 0.07 : 0.14; g.lineWidth = 2; g.stroke(); g.globalAlpha = flick ? 0.5 : 1; }
+    const rb = Math.max(6, Math.round(r / 2) * 2), half = (rb + 9) * (r / rb);
+    g.drawImage(coreSprite(b.skin, rb), b.x - half, b.y - half, half * 2, half * 2);
     // the horseshoe on the facing side
     const fa = Math.atan2(b.fy, b.fx);
     g.beginPath(); g.arc(b.x, b.y, r * 0.66, fa - 1.25, fa + 1.25);
@@ -292,7 +344,7 @@ export class Renderer {
     }
     if (this.flash > 0) { g.fillStyle = `rgba(255,120,80,${this.flash * 0.25})`; g.fillRect(0, 0, W, H); this.flash = Math.max(0, this.flash - 0.04); }
     // danger vignette while feeding
-    if (w.phase === 'feed') { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); v.addColorStop(0, 'rgba(255,70,40,0)'); v.addColorStop(1, 'rgba(255,70,40,0.22)'); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+    if (w.phase === 'feed') g.drawImage(this.vignette(W, H), 0, 0, W, H);
     void SURGE;
   }
 }
